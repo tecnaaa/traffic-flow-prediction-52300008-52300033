@@ -1,9 +1,24 @@
 # PeMSD8 Traffic Forecasting
 
 This repository trains a project STGCN model and uses five reference models:
-AGCRN, Graph WaveNet, PDFormer, STAEformer, and STGODE. Four model checkouts
-are vendored under `baselines/`; PDFormer is documented as a pinned external
-checkout. Each reference has its own environment and data format.
+AGCRN, Graph WaveNet, PDFormer, STAEformer, and STGODE. The four baseline
+checkouts AGCRN, Graph WaveNet, STAEformer, and STGODE are included under
+`baselines/`; only PDFormer must be fetched separately. Each reference has its
+own environment and data format.
+
+## Start from a clean clone
+
+```powershell
+git clone https://github.com/tecnaaa/traffic-flow-prediction-52300008-52300033.git
+Set-Location traffic-flow-prediction-52300008-52300033
+```
+
+The four baseline source folders and their upstream licenses are part of this
+project checkout; do not clone them again. Install each model's dependencies
+in its own environment as described below. `baselines/` is not excluded by
+`.gitignore`; only local environments, generated baseline data, caches, logs,
+and checkpoints are ignored. PDFormer is the exception and has pinned clone
+instructions in its section below.
 
 ## Project layout
 
@@ -41,8 +56,9 @@ python -m pip freeze > environment-lock.txt
 ```
 
 The third-party repositories have older, sometimes conflicting requirements.
-Install each model's requirements in a separate environment and retain its
-upstream commit and local changes in `baselines/BASELINE_VERSIONS.txt`.
+Do not install all five models into the project `.venv`; follow each model's
+README for an isolated environment. The exact upstream revisions and local
+changes are recorded in `baselines/BASELINE_VERSIONS.txt`.
 
 ## 2. Dataset and preprocessing
 
@@ -161,31 +177,6 @@ python train.py `
 The exporter supplies flow and time of day as two input channels. If it is run
 with `--add-dow`, pass `--in_dim 3`. The vendored trainer does not expose an
 active seed argument. See its [README](baselines/Graph-WaveNet/README.md).
-
-### PDFormer
-
-PDFormer is documented as an external checkout; use the setup and run steps
-in this [PDFormer section](#pdformer).
-
-PDFormer is not vendored. From the repository root, clone the pinned upstream
-revision into `baselines\PDFormer`:
-
-```powershell
-git clone https://github.com/BUAABIGSCity/PDFormer.git baselines\PDFormer
-git -C baselines\PDFormer checkout f8c8f6ad007a04fad3baee958b89504711852ce9
-py -3.9 -m venv baselines\PDFormer\.venv
-baselines\PDFormer\.venv\Scripts\python.exe -m pip install -r baselines\PDFormer\requirements.txt
-```
-
-PDFormer expects PeMS08 in LibCity atomic-file format; the shared exporter
-above does not create it. Follow the upstream [data instructions](https://github.com/BUAABIGSCity/PDFormer/blob/f8c8f6ad007a04fad3baee958b89504711852ce9/readme.md)
-to obtain and place the dataset. Then run from its folder:
-
-```powershell
-Set-Location baselines\PDFormer
-.\.venv\Scripts\Activate.ps1
-python run_model.py --task traffic_state_pred --model PDFormer --dataset PeMS08 --config_file PeMS08
-```
 
 ### STAEformer
 

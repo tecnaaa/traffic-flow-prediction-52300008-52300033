@@ -1,0 +1,31 @@
+
+Reference baseline sources and pinned revisions
+================================================
+
+The vendored checkouts are snapshots; generated data and local environments
+are not part of their upstream source. Use separate environments per model.
+
+AGCRN
+  source: https://github.com/LeiBAI/AGCRN
+  commit: 7fbbf2aeb099242098a3cf482b55cd45d7295c28
+  local change: PEMS08 default in model/Run.py; preserved in AGCRN_changes.diff
+  generated input: baselines/AGCRN/data/PeMSD8/ (rebuild with prepare_baseline_data.py)
+
+Graph WaveNet
+  source: https://github.com/nnzhan/Graph-WaveNet
+  commit: 6b162e80c59a1d494809252eca055cff93dc66b1
+  generated inputs: baselines/Graph-WaveNet/data/ (rebuild with prepare_baseline_data.py)
+
+PDFormer
+  source: https://github.com/BUAABIGSCity/PDFormer
+  commit: f8c8f6ad007a04fad3baee958b89504711852ce9
+  status: external checkout; setup and run commands are in the root README.md
+
+STAEformer
+  source: https://github.com/XDZhelheim/STAEformer
+  commit: fc49d39b2f1a8e3cf37b6289d7240680e1690f3f
+
+STGODE
+  source: https://github.com/square-coder/STGODE
+  commit: e5e7bfc2194f8253063bcc6ba1d2903a48deb1a4
+  generated data: baselines/STGODE/STGODE/data/PEMS08/ (copy from data/raw/PEMS08/)

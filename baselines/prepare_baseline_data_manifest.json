@@ -1,0 +1,76 @@
+{
+  "source": "baselines/STAEformer/data/PEMS08/data.npz",
+  "source_sha256": "709383c68dd591f52a84117bb7c54d5c7fb55acd05155c7ccaef83a913a77cd0",
+  "source_shape": [
+    17856,
+    170,
+    3
+  ],
+  "in_steps": 12,
+  "out_steps": 12,
+  "split_sizes": {
+    "train": 10700,
+    "val": 3567,
+    "test": 3566
+  },
+  "agcrn": {
+    "path": "baselines/AGCRN/data/PeMSD8/pems08.npz",
+    "shape": [
+      17856,
+      170,
+      1
+    ]
+  },
+  "graph_wavenet": {
+    "train": {
+      "x": [
+        10700,
+        12,
+        170,
+        2
+      ],
+      "y": [
+        10700,
+        12,
+        170,
+        2
+      ]
+    },
+    "val": {
+      "x": [
+        3567,
+        12,
+        170,
+        2
+      ],
+      "y": [
+        3567,
+        12,
+        170,
+        2
+      ]
+    },
+    "test": {
+      "x": [
+        3566,
+        12,
+        170,
+        2
+      ],
+      "y": [
+        3566,
+        12,
+        170,
+        2
+      ]
+    }
+  },
+  "graph_wavenet_adjacency": {
+    "path": "baselines/Graph-WaveNet/data/sensor_graph/adj_pems08.pkl",
+    "source": "data/processed/PEMS08/adjacency.npy",
+    "shape": [
+      170,
+      170
+    ]
+  }
+}
