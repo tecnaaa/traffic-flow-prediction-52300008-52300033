@@ -1,6 +1,15 @@
 .env
+.venv/
 __pycache__/
 *.pyc
 .vscode/
-outputs/*.pt
-outputs/*.npy
+results/PEMS08/checkpoints/*.pt
+baselines/**/venv*/
+baselines/**/.venv/
+baselines/**/__pycache__/
+baselines/**/*.pyc
+baselines/AGCRN/data/PeMSD8/
+baselines/Graph-WaveNet/data/PEMS08/
+baselines/Graph-WaveNet/data/sensor_graph/adj_pems08.pkl
+baselines/STGODE/STGODE/data/PEMS08/
+baselines/

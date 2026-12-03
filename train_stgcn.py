@@ -1,10 +1,8 @@
-"""Train / evaluate the STGCN baseline with the SAME protocol as train_hgmwn.py
-(same split, scaler, seed, epochs, early stopping, metrics) for a fair comparison.
-Keep the shared parts in sync with train_hgmwn.py if you change either file.
+"""Train and evaluate the project's STGCN traffic forecasting model.
 
 Examples (run from the project root):
-    python train_stgcn.py                       # physical graph (default)
-    python train_stgcn.py --graph data --data-adj outputs/hyperedge_operator_tau0.70.npy
+    python train_stgcn.py
+    python train_stgcn.py --seed 42
 """
 import argparse
 import json
@@ -74,19 +72,17 @@ def predict(model, loader, adj, scaler):
 
 def parse_args():
     p = argparse.ArgumentParser()
-    p.add_argument('--graph', choices=['phys', 'data'], default='phys',
-                   help="graph used by the baseline: physical (default) or data-driven")
-    p.add_argument('--npz', default=str(ROOT_DIR / 'outputs' / 'HCMC_Traffic_Data.npz'))
-    p.add_argument('--phys-adj', default=str(ROOT_DIR / 'outputs' / 'physical_adj_matrix.npy'))
-    p.add_argument('--data-adj',
-                   default=str(ROOT_DIR / 'outputs' / 'hyperedge_operator_tau0.70.npy'))
-    p.add_argument('--normalize-data-adj', action='store_true')
+    p.add_argument('--npz', default=str(
+        ROOT_DIR / 'data' / 'processed' / 'PEMS08' / 'flow.npz'))
+    p.add_argument('--adj', default=str(
+        ROOT_DIR / 'data' / 'processed' / 'PEMS08' / 'adjacency.npy'),
+                   help='adjacency .npy matching the selected dataset')
     p.add_argument('--epochs', type=int, default=50)
     p.add_argument('--batch-size', type=int, default=64)
     p.add_argument('--lr', type=float, default=0.001)
     p.add_argument('--seq-len', type=int, default=12)
     p.add_argument('--pre-len', type=int, default=12)
-    p.add_argument('--step-minutes', type=int, default=15,
+    p.add_argument('--step-minutes', type=int, default=5,
                    help='minutes per time step of the dataset (for horizon labels)')
     p.add_argument('--patience', type=int, default=10)
     p.add_argument('--seed', type=int, default=42)
@@ -96,17 +92,11 @@ def parse_args():
 def main():
     args = parse_args()
     set_seed(args.seed)
-    print(f"STGCN baseline | graph={args.graph} | device={DEVICE} | seed={args.seed}")
+    tag = Path(args.npz).parent.name.lower()
+    print(f"STGCN | dataset={tag} | device={DEVICE} | seed={args.seed}")
 
     # 1. Graph
-    if args.graph == 'phys':
-        adj_np = row_normalize(np.load(args.phys_adj))
-        tag = 'phys'
-    else:
-        adj_np = np.load(args.data_adj)
-        if args.normalize_data_adj:
-            adj_np = row_normalize(adj_np)
-        tag = f"data_{Path(args.data_adj).stem}"
+    adj_np = row_normalize(np.load(args.adj))
     num_nodes = adj_np.shape[0]
     assert adj_np.shape == (num_nodes, num_nodes), f"Adjacency must be square, got {adj_np.shape}"
     adj = torch.FloatTensor(adj_np).to(DEVICE)
@@ -130,7 +120,8 @@ def main():
     optimizer = optim.Adam(model.parameters(), lr=args.lr)
     criterion = nn.L1Loss()
 
-    ckpt_path = ROOT_DIR / 'outputs' / f'stgcn_{tag}_seed{args.seed}.pt'
+    results_dir = ROOT_DIR / 'results' / 'PEMS08'
+    ckpt_path = results_dir / 'checkpoints' / f'stgcn_{tag}_seed{args.seed}.pt'
     ckpt_path.parent.mkdir(parents=True, exist_ok=True)
 
     # 4. Training with validation-based model selection
@@ -184,18 +175,20 @@ def main():
             horizon[f'{h * args.step_minutes}min'] = compute_metrics(
                 preds[..., h - 1], truths[..., h - 1])
 
-    print(f"\n=== TEST RESULTS (STGCN baseline, graph={args.graph}) ===")
+    print(f"\n=== TEST RESULTS (STGCN, dataset={tag}) ===")
     print(f"Overall | MAE {overall['MAE']:.4f} | RMSE {overall['RMSE']:.4f} | MAPE {overall['MAPE']:.2f}%")
     for name, m in horizon.items():
         print(f"{name:>7} | MAE {m['MAE']:.4f} | RMSE {m['RMSE']:.4f} | MAPE {m['MAPE']:.2f}%")
 
     # 6. Save results for the report tables
     result = {
-        'tag': tag, 'model': 'stgcn', 'graph': args.graph, 'seed': args.seed,
+        'tag': tag, 'model': 'stgcn', 'dataset': tag, 'adjacency': str(args.adj),
+        'seed': args.seed,
         'best_epoch': best_epoch, 'best_val_mae': best_val, 'n_params': n_params,
         'overall': overall, 'horizon': horizon,
     }
-    result_path = ROOT_DIR / 'outputs' / f'results_stgcn_{tag}_seed{args.seed}.json'
+    result_path = results_dir / 'metrics' / f'stgcn_{tag}_seed{args.seed}.json'
+    result_path.parent.mkdir(parents=True, exist_ok=True)
     with open(result_path, 'w', encoding='utf-8') as f:
         json.dump(result, f, indent=2)
     print(f"Saved results to {result_path}")

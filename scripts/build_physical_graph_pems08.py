@@ -15,9 +15,9 @@ Two weighting schemes (--method):
 
 distance.csv has columns (from, to, cost) with NODE IDS 0..N-1 for PEMS08.
 
-Output: outputs/physical_adj_matrix.npy, shape (N, N), compatible with
-train_stgcn.py and train_hgmwn.py (both apply their own D^-1(A+I) normalization
-on top of this raw graph, so this script does NOT normalize).
+Output: data/processed/PEMS08/adjacency.npy, shape (N, N), compatible with
+train_stgcn.py (which applies D^-1(A+I) normalization, so this script does
+NOT normalize).
 
 Usage (from the project root):
     python scripts/build_physical_graph_pems08.py
@@ -34,12 +34,14 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--distance-csv', default=str(ROOT_DIR / 'data' / 'PEMS08' / 'distance.csv'))
+    p.add_argument('--distance-csv', default=str(
+        ROOT_DIR / 'data' / 'raw' / 'PEMS08' / 'distance.csv'))
     p.add_argument('--num-nodes', type=int, default=170)
     p.add_argument('--method', choices=['connectivity', 'weighted'], default='connectivity',
                    help='connectivity=binary (standard for PEMS03/04/07/08), '
                         'weighted=Gaussian kernel on the existing edges, no extra thresholding')
-    p.add_argument('--out', default=str(ROOT_DIR / 'outputs' / 'physical_adj_matrix.npy'))
+    p.add_argument('--out', default=str(
+        ROOT_DIR / 'data' / 'processed' / 'PEMS08' / 'adjacency.npy'))
     args = p.parse_args()
 
     df = pd.read_csv(args.distance_csv)
@@ -76,7 +78,7 @@ def main():
           f"avg degree={np.count_nonzero(adj, axis=1).mean():.1f}, isolated nodes: {isolated}")
     if isolated > 0:
         print(f"NOTE: {isolated} node(s) have no road connection in distance.csv. "
-              "train_hgmwn.py's row-normalization adds a self-loop, so these nodes still "
+              "train_stgcn.py's row-normalization adds a self-loop, so these nodes still "
               "work (they just only see their own history through the physical graph).")
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

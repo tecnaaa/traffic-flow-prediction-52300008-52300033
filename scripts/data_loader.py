@@ -77,4 +77,5 @@ def get_dataloader(file_path, seq_len=12, pre_len=12, batch_size=64, split_ratio
     return train_loader, val_loader, test_loader, scaler
 
 # Example Usage:
-# train_loader, val_loader, test_loader, scaler = get_dataloader('outputs/HCMC_Traffic_Data.npz')
+# train_loader, val_loader, test_loader, scaler = get_dataloader(
+#     'data/processed/PEMS08/flow.npz')

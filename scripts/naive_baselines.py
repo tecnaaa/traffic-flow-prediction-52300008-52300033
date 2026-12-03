@@ -1,4 +1,4 @@
-"""Naive baselines on the SAME split as scripts/data_loader.py (numpy only).
+"""Persistence and historical-average baselines for PeMSD8 (NumPy only).
 
 - persistence        : last observed value repeated for every horizon
 - historical_average : mean of the same time-of-day slot, fitted on train period only
@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+RESULTS_DIR = ROOT_DIR / 'results' / 'PEMS08' / 'metrics'
 HORIZONS = (1, 2, 4, 12)  # in steps; minutes = step * --step-minutes
 SPLIT_RATIO = (0.6, 0.2, 0.2)  # must equal split_ratio in scripts/data_loader.py
 
@@ -42,9 +43,8 @@ def summarize(name, pred, truth, args):
     for key, m in horizon.items():
         print(f"{key:>7} | MAE {m['MAE']:.4f} | RMSE {m['RMSE']:.4f} | MAPE {m['MAPE']:.2f}%")
 
-    out_dir = ROOT_DIR / 'outputs'
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f'results_naive_{name}.json'
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = RESULTS_DIR / f'naive_{name}.json'
     with open(path, 'w', encoding='utf-8') as f:
         json.dump({'tag': name, 'model': name, 'overall': overall, 'horizon': horizon}, f, indent=2)
     print(f"Saved {path}")
@@ -52,12 +52,13 @@ def summarize(name, pred, truth, args):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--npz', default=str(ROOT_DIR / 'outputs' / 'HCMC_Traffic_Data.npz'))
-    p.add_argument('--feature', type=int, default=0, help='feature index (0 = speed)')
+    p.add_argument('--npz', default=str(
+        ROOT_DIR / 'data' / 'processed' / 'PEMS08' / 'flow.npz'))
+    p.add_argument('--feature', type=int, default=0, help='feature index (0 = flow)')
     p.add_argument('--seq-len', type=int, default=12)
     p.add_argument('--pre-len', type=int, default=12)
-    p.add_argument('--step-minutes', type=int, default=15)
-    p.add_argument('--steps-per-day', type=int, default=96)
+    p.add_argument('--step-minutes', type=int, default=5)
+    p.add_argument('--steps-per-day', type=int, default=288)
     args = p.parse_args()
 
     data = np.load(args.npz)['data'][..., args.feature].astype(np.float64)  # (T, N)

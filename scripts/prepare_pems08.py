@@ -1,11 +1,10 @@
-"""Prepare PEMS08 for the existing pipeline (data_loader.py / train_*.py).
+"""Prepare PeMSD8 flow data for the project STGCN pipeline.
 
 PEMS08 raw file has shape (17856, 170, 3): channel 0 = flow, 1 = occupancy,
 2 = speed (this ordering is the standard ASTGCN/STSGCN convention). Most papers
 report metrics on the FLOW channel, so that is the default here.
 
-Output: outputs/PEMS08_Traffic_Data.npz with shape (T, N, 1), same layout as
-the TP.HCM file (HCMC_Traffic_Data.npz), so get_dataloader() works unchanged.
+Output: data/processed/PEMS08/flow.npz with shape (T, N, 1).
 
 Usage (from the project root):
     python scripts/prepare_pems08.py
@@ -22,10 +21,12 @@ CHANNEL_NAMES = {0: 'flow', 1: 'occupancy', 2: 'speed'}
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--raw', default=str(ROOT_DIR / 'data' / 'PEMS08' / 'pems08.npz'))
+    p.add_argument('--raw', default=str(
+        ROOT_DIR / 'data' / 'raw' / 'PEMS08' / 'pems08.npz'))
     p.add_argument('--channel', type=int, default=0, choices=[0, 1, 2],
                    help='0=flow (default, matches most papers), 1=occupancy, 2=speed')
-    p.add_argument('--out', default=str(ROOT_DIR / 'outputs' / 'PEMS08_Traffic_Data.npz'))
+    p.add_argument('--out', default=str(
+        ROOT_DIR / 'data' / 'processed' / 'PEMS08' / 'flow.npz'))
     args = p.parse_args()
 
     data = np.load(args.raw)['data']  # (T, N, F)

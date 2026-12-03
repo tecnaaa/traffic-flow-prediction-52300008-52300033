@@ -1,13 +1,13 @@
-"""Data diagnostics per split (numpy only).
+"""PeMSD8 data diagnostics per split (NumPy only).
 
 For each of train / val / test it prints:
-- mean and std of speed
-- between-node std (std of node means)   -> spread of speed LEVELS across roads
+- mean and std of the selected feature
+- between-node std (std of node means)   -> spread of feature levels across sensors
 - within-node std (mean over nodes of std over time)
 - lag-1 mean |x_t - x_{t-1}|             -> MAE of 1-step persistence
 - fraction of lag-1 differences that are exactly 0 (stale / repeated values)
 - fraction of values equal to 0
-- 'network-mean floor': MAE if every node predicted the network-average speed at
+- 'network-mean floor': MAE if every node predicted the network-average feature at
   that time. A model that over-smooths ends up near this number.
 
 Usage (from the project root):
@@ -43,7 +43,8 @@ def describe(name, x):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--npz', default=str(ROOT_DIR / 'outputs' / 'HCMC_Traffic_Data.npz'))
+    p.add_argument('--npz', default=str(
+        ROOT_DIR / 'data' / 'processed' / 'PEMS08' / 'flow.npz'))
     p.add_argument('--feature', type=int, default=0)
     p.add_argument('--seq-len', type=int, default=12)
     p.add_argument('--pre-len', type=int, default=12)
@@ -69,11 +70,11 @@ def main():
     print(f"{'split':>6}" + ''.join(f"{label:>12}" for _, label, _ in cols))
     for r in rows:
         print(f"{r['split']:>6}" + ''.join(f"{fmt.format(r[key]):>12}" for key, _, fmt in cols))
-    print("\nbtw_node = std of node mean speeds | in_node = mean within-node std | "
+    print("\nbtw_node = std of sensor means | in_node = mean within-sensor std | "
           "net_floor = network-mean floor")
 
     print("\nHow to read:")
-    print("- network_mean_floor close to the MAE of phys/data/dual (3.5-4.6) -> those models were over-smoothed.")
+    print("- network_mean_floor is a simple reference for predictions that over-smooth across sensors.")
     print("- lag1_mae is the 1-step persistence MAE; if it is tiny, the series is very smooth.")
     print("- zero_diff_pct high (e.g. >50%) -> many repeated/stale/interpolated values.")
     print("- A large gap in lag1_mae or zero_diff_pct between val and test -> the splits differ in difficulty.")
