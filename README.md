@@ -1,4 +1,4 @@
-# PeMSD8 Traffic Forecasting
+# Traffic Forecasting
 
 This repository trains a project STGCN model and uses four reference models:
 AGCRN, Graph WaveNet, STAEformer, and STGODE. Their baseline checkouts are
@@ -177,7 +177,7 @@ baselines\Graph-WaveNet\.venv\Scripts\python.exe -m pip install -r baselines\Gra
 Run training from the Graph WaveNet folder:
 
 ```powershell
-Set-Location baselines\Graph-WaveNet
+Push-Location baselines\Graph-WaveNet
 .\.venv\Scripts\python.exe train.py `
   --device cpu `
   --data data\PEMS08 `
@@ -258,7 +258,87 @@ The first run computes a semantic distance matrix and can take a long time.
 This baseline uses its own split and metrics, so record its results separately
 from the project STGCN protocol.
 
-## 5. Reproducibility notes
+## 5. Run the PeMSD8 dashboard
+
+The dashboard reads the repository's `data/raw/PEMS08/pems08.npz`,
+`distance.csv`, and processed adjacency matrix. It lists the five project
+models: STGCN (nhóm tự cài đặt), Graph WaveNet, AGCRN, STGODE, and STAEformer.
+The evaluation and prediction pages keep this five-model scope. The evaluation page shows the
+aggregate values in `dashboard/dashboard/data/pems08_report_metrics.json`;
+the repeated `dashboard` directory is intentional: the outer directory is the
+dashboard project and the inner directory is its Python package. Persistence
+and Historical Average are report-only baselines and are not dashboard models.
+The Prediction page uses saved test-set outputs and reports when an artifact
+is missing. Prediction arrays are generated locally and ignored by Git, so a
+fresh clone does not include them and cannot show forecast comparisons until
+the outputs are generated.
+
+The STGCN command in section 3 writes its dashboard artifact automatically.
+For the reference models, generate test outputs after training their
+checkpoints:
+
+```powershell
+# Graph WaveNet: run from baselines\Graph-WaveNet
+Push-Location baselines\Graph-WaveNet
+$checkpoint = Get-ChildItem garage\pems08_exp1_best_*.pth |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $checkpoint) { throw "Train Graph WaveNet first to create a checkpoint." }
+.\.venv\Scripts\python.exe test.py `
+  --device cpu `
+  --data data\PEMS08 `
+  --adjdata data\sensor_graph\adj_pems08.pkl `
+  --adjtype doubletransition `
+  --gcn_bool --addaptadj --randomadj `
+  --num_nodes 170 --in_dim 2 `
+  --checkpoint $checkpoint.FullName `
+  --plotheatmap False
+Pop-Location
+
+# AGCRN: its test run writes PEMSD8_pred.npy and PEMSD8_true.npy
+Push-Location baselines\AGCRN\model
+..\.venv\Scripts\python.exe Run.py --dataset PEMSD8 --seed 42
+Pop-Location
+
+# STGODE: run after training net_params_pems08_0.pkl
+Push-Location baselines\STGODE\STGODE
+..\.venv\Scripts\python.exe eval_stgode.py --filename pems08 --num_gpu 0
+Pop-Location
+
+# STAEformer: evaluate the latest trained PeMSD8 checkpoint
+Push-Location baselines\STAEformer\model
+$checkpoint = Get-ChildItem ..\saved_models\STAEformer-PEMS08-*.pt |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $checkpoint) { throw "Train STAEformer first to create a checkpoint." }
+..\.venv\Scripts\python.exe train.py -d PEMS08 --eval-only `
+  --checkpoint $checkpoint.FullName
+Pop-Location
+```
+
+These commands save forecasts under the paths read by the dashboard. The
+Prediction page's sensor-level metrics mask truths at or below 0.5. Models may
+use different test splits or preprocessing, so treat cross-model rankings
+cautiously.
+The evaluation table preserves the Chapter 4 metric protocols: STGODE is
+masked while AGCRN uses unmasked values. Parameter counts are omitted until
+verified values are available for all five models.
+
+The baseline source code is tracked; `.gitignore` excludes generated outputs,
+not the entire `baselines/` directory. In particular, the STGODE prediction
+archive is larger than GitHub's 100 MB per-file limit and must be generated
+locally with the evaluation command above. The dashboard remains usable for
+its other pages when forecast artifacts are absent.
+
+From the repository root, create a separate environment and start Streamlit:
+
+```powershell
+py -3.10 -m venv dashboard\.venv
+dashboard\.venv\Scripts\python.exe -m pip install -r dashboard\requirements.txt
+Push-Location dashboard
+.\.venv\Scripts\python.exe -m streamlit run dashboard\app.py
+Pop-Location
+```
+
+## 6. Reproducibility notes
 
 For every run, record the exact command, dataset hashes, seed, Python and
 package versions, GPU/CUDA details, best validation epoch, and result JSON.

@@ -3,8 +3,7 @@ import argparse
 from model import *
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
+from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--device',type=str,default='cuda:3',help='')
@@ -25,6 +24,8 @@ parser.add_argument('--dropout',type=float,default=0.3,help='dropout rate')
 parser.add_argument('--weight_decay',type=float,default=0.0001,help='weight decay rate')
 parser.add_argument('--checkpoint',type=str,help='')
 parser.add_argument('--plotheatmap',type=str,default='True',help='')
+parser.add_argument('--predictions_output',type=str,default='garage/pems08_predictions.npz',
+                    help='where to save full test-set predictions and truths')
 
 
 args = parser.parse_args()
@@ -47,7 +48,7 @@ def main():
 
     model =  gwnet(device, args.num_nodes, args.dropout, supports=supports, gcn_bool=args.gcn_bool, addaptadj=args.addaptadj, aptinit=adjinit)
     model.to(device)
-    model.load_state_dict(torch.load(args.checkpoint))
+    model.load_state_dict(torch.load(args.checkpoint, map_location=device))
     model.eval()
 
 
@@ -68,6 +69,17 @@ def main():
 
     yhat = torch.cat(outputs,dim=0)
     yhat = yhat[:realy.size(0),...]
+    predictions = scaler.inverse_transform(yhat).cpu().numpy()
+    truths = realy.cpu().numpy()
+
+    predictions_path = Path(args.predictions_output)
+    predictions_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        predictions_path,
+        predictions=predictions,
+        truths=truths,
+    )
+    print(f'Saved test predictions to {predictions_path}')
 
 
     amae = []
@@ -88,6 +100,9 @@ def main():
 
 
     if args.plotheatmap == "True":
+        import matplotlib.pyplot as plt
+        import seaborn as sns
+
         adp = F.softmax(F.relu(torch.mm(model.nodevec1, model.nodevec2)), dim=1)
         device = torch.device('cpu')
         adp.to(device)
@@ -98,10 +113,10 @@ def main():
         plt.savefig("./emb"+ '.pdf')
 
     y12 = realy[:,99,11].cpu().detach().numpy()
-    yhat12 = scaler.inverse_transform(yhat[:,99,11]).cpu().detach().numpy()
+    yhat12 = predictions[:,99,11]
 
     y3 = realy[:,99,2].cpu().detach().numpy()
-    yhat3 = scaler.inverse_transform(yhat[:,99,2]).cpu().detach().numpy()
+    yhat3 = predictions[:,99,2]
 
     df2 = pd.DataFrame({'real12':y12,'pred12':yhat12, 'real3': y3, 'pred3':yhat3})
     df2.to_csv('./wave.csv',index=False)

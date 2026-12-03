@@ -1,0 +1,46 @@
+{
+  "source": "Chapter 4 main results, average over 12 forecast steps on PeMSD8",
+  "notes": [
+    "STGODE values use masked metrics: MAE 16.58 and MAPE 11.26%.",
+    "AGCRN values are unmasked: MAE 16.22, RMSE 25.72, and MAPE 10.21%.",
+    "Persistence and Historical Average are report-only baselines, not dashboard models.",
+    "Parameter counts are omitted until verified values are available for all five models."
+  ],
+  "metrics": [
+    {
+      "Model": "STGCN (nhóm tự cài đặt)",
+      "MAE": 18.29,
+      "RMSE": 28.65,
+      "MAPE (%)": 11.50,
+      "MAE (60 min)": 22.96
+    },
+    {
+      "Model": "STGODE",
+      "MAE": 16.58,
+      "RMSE": 25.67,
+      "MAPE (%)": 11.26,
+      "MAE (60 min)": 19.03
+    },
+    {
+      "Model": "AGCRN",
+      "MAE": 16.22,
+      "RMSE": 25.72,
+      "MAPE (%)": 10.21,
+      "MAE (60 min)": 18.13
+    },
+    {
+      "Model": "Graph WaveNet",
+      "MAE": 14.82,
+      "RMSE": 23.60,
+      "MAPE (%)": 10.46,
+      "MAE (60 min)": 16.39
+    },
+    {
+      "Model": "STAEformer",
+      "MAE": 13.51,
+      "RMSE": 23.43,
+      "MAPE (%)": 8.84,
+      "MAE (60 min)": 14.83
+    }
+  ]
+}

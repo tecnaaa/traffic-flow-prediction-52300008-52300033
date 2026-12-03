@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 .vscode/
 results/PEMS08/checkpoints/*.pt
+results/PEMS08/predictions/
 # Keep baseline source/docs tracked; ignore local environments and generated artifacts.
 baselines/**/venv*/
 baselines/**/.venv/
@@ -21,6 +22,8 @@ baselines/Graph-WaveNet/garage.zip
 baselines/Graph-WaveNet/garage/
 baselines/Graph-WaveNet/gwn_log.txt
 baselines/Graph-WaveNet/gpu_info.txt
+baselines/Graph-WaveNet/wave.csv
+baselines/Graph-WaveNet/emb.pdf
 baselines/Graph-WaveNet/data/PEMS08/
 baselines/Graph-WaveNet/data/sensor_graph/adj_pems08.pkl
 baselines/STAEformer/data/METRLA/
@@ -30,6 +33,7 @@ baselines/STAEformer/data/PEMS04/
 baselines/STAEformer/data/PEMS07/
 baselines/STAEformer/logs/
 baselines/STAEformer/saved_models/
+baselines/STAEformer/predictions/
 baselines/STAEformer/stae_stdout.txt
 baselines/STAEformer/stae_stderr.txt
 baselines/STGODE/STGODE/data/PEMS04/

@@ -1,0 +1,38 @@
+{
+  "tag": "pems08",
+  "model": "stgcn",
+  "dataset": "pems08",
+  "adjacency": "D:\\Learning Space\\TDTU\\HKI - 2026-2027\\IT Project\\traffic-flow-prediction-52300008-52300033\\data\\processed\\PEMS08\\adjacency.npy",
+  "seed": 42,
+  "best_epoch": 46,
+  "best_val_mae": 19.1053409576416,
+  "n_params": 77868,
+  "overall": {
+    "MAE": 18.669940948486328,
+    "RMSE": 29.153873443603516,
+    "MAPE": 11.988566398620605
+  },
+  "horizon": {
+    "5min": {
+      "MAE": 13.29990291595459,
+      "RMSE": 20.554243087768555,
+      "MAPE": 8.443535804748535
+    },
+    "10min": {
+      "MAE": 14.675614356994629,
+      "RMSE": 22.733901977539062,
+      "MAPE": 9.263813018798828
+    },
+    "20min": {
+      "MAE": 16.609527587890625,
+      "RMSE": 25.838821411132812,
+      "MAPE": 10.583016395568848
+    },
+    "60min": {
+      "MAE": 23.693069458007812,
+      "RMSE": 35.94122314453125,
+      "MAPE": 15.508338928222656
+    }
+  },
+  "predictions": "D:\\Learning Space\\TDTU\\HKI - 2026-2027\\IT Project\\traffic-flow-prediction-52300008-52300033\\results\\PEMS08\\predictions\\stgcn_pems08_seed42.npz"
+}

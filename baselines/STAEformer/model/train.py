@@ -183,13 +183,23 @@ def train(
 
 
 @torch.no_grad()
-def test_model(model, testset_loader, log=None):
+def test_model(model, testset_loader, log=None, predictions_output=None):
     model.eval()
     print_log("--------- Test ---------", log=log)
 
     start = time.time()
     y_true, y_pred = predict(model, testset_loader)
     end = time.time()
+
+    if predictions_output:
+        output_path = os.path.abspath(predictions_output)
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        np.savez_compressed(
+            output_path,
+            predictions=np.transpose(y_pred, (0, 2, 1)),
+            truths=np.transpose(y_true, (0, 2, 1)),
+        )
+        print_log(f"Saved test predictions to {output_path}", log=log)
 
     rmse_all, mae_all, mape_all = RMSE_MAE_MAPE(y_true, y_pred)
     out_str = "All Steps RMSE = %.5f, MAE = %.5f, MAPE = %.5f\n" % (
@@ -217,7 +227,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("-d", "--dataset", type=str, default="pems08")
     parser.add_argument("-g", "--gpu_num", type=int, default=0)
+    parser.add_argument("--eval-only", action="store_true")
+    parser.add_argument("--checkpoint", type=str)
+    parser.add_argument(
+        "--predictions-output",
+        type=str,
+        default="../predictions/PEMS08_predictions.npz",
+    )
     args = parser.parse_args()
+    if args.eval_only and not args.checkpoint:
+        parser.error("--checkpoint is required with --eval-only")
 
     seed = torch.randint(1000, (1,)) # set random seed here
     seed_everything(seed)
@@ -267,6 +286,18 @@ if __name__ == "__main__":
         log=log,
     )
     print_log(log=log)
+
+    if args.eval_only:
+        model.load_state_dict(torch.load(args.checkpoint, map_location=DEVICE))
+        model = model.to(DEVICE)
+        test_model(
+            model,
+            testset_loader,
+            log=log,
+            predictions_output=args.predictions_output,
+        )
+        log.close()
+        sys.exit(0)
 
     # --------------------------- set model saving path -------------------------- #
 
