@@ -16,11 +16,6 @@ Graph WaveNet
   commit: 6b162e80c59a1d494809252eca055cff93dc66b1
   generated inputs: baselines/Graph-WaveNet/data/ (rebuild with prepare_baseline_data.py)
 
-PDFormer
-  source: https://github.com/BUAABIGSCity/PDFormer
-  commit: f8c8f6ad007a04fad3baee958b89504711852ce9
-  status: external checkout; setup and run commands are in the root README.md
-
 STAEformer
   source: https://github.com/XDZhelheim/STAEformer
   commit: fc49d39b2f1a8e3cf37b6289d7240680e1690f3f

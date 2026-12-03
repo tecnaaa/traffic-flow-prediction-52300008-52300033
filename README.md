@@ -1,10 +1,9 @@
 # PeMSD8 Traffic Forecasting
 
-This repository trains a project STGCN model and uses five reference models:
-AGCRN, Graph WaveNet, PDFormer, STAEformer, and STGODE. The four baseline
-checkouts AGCRN, Graph WaveNet, STAEformer, and STGODE are included under
-`baselines/`; only PDFormer must be fetched separately. Each reference has its
-own environment and data format.
+This repository trains a project STGCN model and uses four reference models:
+AGCRN, Graph WaveNet, STAEformer, and STGODE. Their baseline checkouts are
+included under `baselines/`. Each reference has its own environment and data
+format.
 
 ## Start from a clean clone
 
@@ -17,8 +16,7 @@ The four baseline source folders and their upstream licenses are part of this
 project checkout; do not clone them again. Install each model's dependencies
 in its own environment as described below. `baselines/` is not excluded by
 `.gitignore`; only local environments, generated baseline data, caches, logs,
-and checkpoints are ignored. PDFormer is the exception and has pinned clone
-instructions in its section below.
+and checkpoints are ignored.
 
 ## Project layout
 
@@ -43,22 +41,23 @@ Use Python 3.10 for the project code. From the repository root:
 py -3.10 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install numpy pandas
-.\.venv\Scripts\Activate.ps1
 ```
 
 Install PyTorch for your CPU/CUDA setup using the current command from the
 [official PyTorch installation selector](https://pytorch.org/get-started/locally/).
-Record the environment for each experiment:
+Run the selector's install command with `.\.venv\Scripts\python.exe -m pip`
+so PyTorch is installed into the project environment. Use that interpreter for
+project commands and record the environment for each experiment:
 
 ```powershell
-python --version
-python -m pip freeze > environment-lock.txt
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip freeze > environment-lock.txt
 ```
 
 The third-party repositories have older, sometimes conflicting requirements.
-Do not install all five models into the project `.venv`; follow each model's
-README for an isolated environment. The exact upstream revisions and local
-changes are recorded in `baselines/BASELINE_VERSIONS.txt`.
+Do not install baseline dependencies into the project `.venv`; use the
+separate environment commands in section 4. Exact upstream revisions and
+local changes are recorded in `baselines/BASELINE_VERSIONS.txt`.
 
 ## 2. Dataset and preprocessing
 
@@ -71,8 +70,8 @@ The raw dataset is in `data/raw/PEMS08/`:
 Prepare flow-only input and the physical graph:
 
 ```powershell
-python scripts\prepare_pems08.py --channel 0
-python scripts\build_physical_graph_pems08.py
+.\.venv\Scripts\python.exe scripts\prepare_pems08.py --channel 0
+.\.venv\Scripts\python.exe scripts\build_physical_graph_pems08.py
 ```
 
 This creates:
@@ -95,11 +94,8 @@ Get-FileHash data\raw\PEMS08\distance.csv -Algorithm SHA256
 The default paths target the prepared PeMSD8 files:
 
 ```powershell
-python train_stgcn.py --seed 42
+.\.venv\Scripts\python.exe train_stgcn.py --seed 42
 ```
-
-For environment setup, preprocessing, outputs, and other options, see the
-[STGCN run guide](models/README.md).
 
 The default protocol uses 12 input steps and predicts the next 12 steps
 (one hour), chronological 60/20/20 window splits, and a scaler fitted on
@@ -111,22 +107,22 @@ Results are saved to `results/PEMS08/metrics/` and checkpoints to
 
 ```powershell
 foreach ($seed in 42, 43, 44) {
-  python train_stgcn.py --seed $seed
+  .\.venv\Scripts\python.exe train_stgcn.py --seed $seed
 }
 ```
 
 Useful options:
 
 ```powershell
-python train_stgcn.py --help
-python scripts\data_diagnostics.py
-python scripts\naive_baselines.py
+.\.venv\Scripts\python.exe train_stgcn.py --help
+.\.venv\Scripts\python.exe scripts\data_diagnostics.py
+.\.venv\Scripts\python.exe scripts\naive_baselines.py
 ```
 
 The naive baseline metrics are also written under
 `results/PEMS08/metrics/`.
 
-## 4. Run the five reference models
+## 4. Run the four reference models
 
 ### Prepare AGCRN and Graph WaveNet inputs
 
@@ -135,7 +131,7 @@ then writes each repository's expected data format and the shared physical
 adjacency:
 
 ```powershell
-python baselines\prepare_baseline_data.py `
+.\.venv\Scripts\python.exe baselines\prepare_baseline_data.py `
   --adj data\processed\PEMS08\adjacency.npy
 ```
 
@@ -145,28 +141,44 @@ split sizes.
 
 ### AGCRN
 
-See the [AGCRN PeMSD8 run guide](baselines/AGCRN/readme.md).
+The included implementation documents Python 3.6.5, PyTorch 1.1.0, and
+NumPy 1.16.3. These are legacy versions, so use a separate environment. From
+the repository root:
+
+```powershell
+py -3.6 -m venv baselines\AGCRN\.venv
+baselines\AGCRN\.venv\Scripts\python.exe -m pip install numpy==1.16.3
+```
+
+Install the PyTorch 1.1.0 build matching your OS/CUDA using the
+[official previous-versions instructions](https://pytorch.org/get-started/previous-versions/),
+running the generated install command with
+`baselines\AGCRN\.venv\Scripts\python.exe -m pip`.
 
 After exporting the shared data, run from its `model` directory:
 
 ```powershell
 Set-Location baselines\AGCRN\model
-python Run.py --dataset PEMSD8 --seed 42
+..\.venv\Scripts\python.exe Run.py --dataset PEMSD8 --seed 42
 ```
 
-The runner uses CUDA 0 when available and falls back to CPU otherwise. See
-[the AGCRN instructions](baselines/AGCRN/readme.md).
+The runner uses CUDA 0 when available and falls back to CPU otherwise.
 
 ### Graph WaveNet
 
-See the [Graph WaveNet PeMSD8 run guide](baselines/Graph-WaveNet/README.md).
+Create a separate environment and install the included requirements. From
+the repository root:
 
-Install `baselines/Graph-WaveNet/requirements.txt` in a separate environment.
-Run from the Graph WaveNet folder:
+```powershell
+py -3.10 -m venv baselines\Graph-WaveNet\.venv
+baselines\Graph-WaveNet\.venv\Scripts\python.exe -m pip install -r baselines\Graph-WaveNet\requirements.txt
+```
+
+Run training from the Graph WaveNet folder:
 
 ```powershell
 Set-Location baselines\Graph-WaveNet
-python train.py `
+.\.venv\Scripts\python.exe train.py `
   --device cpu `
   --data data\PEMS08 `
   --adjdata data\sensor_graph\adj_pems08.pkl `
@@ -175,43 +187,76 @@ python train.py `
 ```
 
 The exporter supplies flow and time of day as two input channels. If it is run
-with `--add-dow`, pass `--in_dim 3`. The vendored trainer does not expose an
-active seed argument. See its [README](baselines/Graph-WaveNet/README.md).
+with `--add-dow`, pass `--in_dim 3`. The trainer does not expose an active seed
+argument.
 
 ### STAEformer
 
-See the [STAEformer PeMSD8 run guide](baselines/STAEformer/README.md).
+The PeMSD8 tensor and split index are included under
+`baselines/STAEformer/data/PEMS08`. Create an isolated Python 3.10 environment:
 
-Its included PeMSD8 dataset and index are under `baselines/STAEformer/data`.
-Install the requirements described in its README in a separate environment,
-then run from `baselines\STAEformer\model`:
+```powershell
+py -3.10 -m venv baselines\STAEformer\.venv
+```
+
+Install PyTorch 1.11 or newer using the
+[official CPU/CUDA selector](https://pytorch.org/get-started/locally/), then
+install the remaining dependencies. Use the generated PyTorch install command
+with `baselines\STAEformer\.venv\Scripts\python.exe -m pip`:
+
+```powershell
+baselines\STAEformer\.venv\Scripts\python.exe -m pip install numpy pandas matplotlib pyyaml torchinfo
+```
+
+Run from the model directory:
 
 ```powershell
 Set-Location baselines\STAEformer\model
-python train.py -d PEMS08 -g 0
+..\.venv\Scripts\python.exe train.py -d PEMS08 -g 0
 ```
 
-The vendored script chooses a random seed internally. See the
-[STAEformer README](baselines/STAEformer/README.md).
+The script selects CPU when CUDA is unavailable, and chooses a random seed
+internally.
 
 ### STGODE
 
-See the [STGODE PeMSD8 run guide](baselines/STGODE/STGODE/README.md).
-
-STGODE expects the files under its own `data\PEMS08` folder. From the
-repository root:
+STGODE requires a separate legacy Python 3.7 / PyTorch 1.7 environment. From
+the repository root, Create the environment:
 
 ```powershell
-Set-Location baselines\STGODE\STGODE
+py -3.7 -m venv baselines\STGODE\.venv
+```
+
+Install the upstream PyTorch 1.7.0 build matching your machine using the
+[official previous-versions instructions](https://pytorch.org/get-started/previous-versions/),
+using `baselines\STGODE\.venv\Scripts\python.exe -m pip` for its install command.
+Then install the other required packages:
+
+```powershell
+baselines\STGODE\.venv\Scripts\python.exe -m pip install torchdiffeq==0.2.2 fastdtw==0.3.4 tqdm loguru
+```
+
+STGODE expects the raw tensor and distance file under its own `data\PEMS08`
+folder. Copy them from the repository root:
+
+```powershell
+Push-Location baselines\STGODE\STGODE
 New-Item -ItemType Directory -Force data\PEMS08 | Out-Null
 Copy-Item ..\..\..\data\raw\PEMS08\pems08.npz data\PEMS08\pems08.npz
 Copy-Item ..\..\..\data\raw\PEMS08\distance.csv data\PEMS08\distance.csv
-python run_stode.py --filename pems08 --num-gpu 0
+Pop-Location
+```
+
+Activate its environment and train:
+
+```powershell
+Set-Location baselines\STGODE\STGODE
+..\.venv\Scripts\python.exe run_stode.py --filename pems08 --num-gpu 0
 ```
 
 The first run computes a semantic distance matrix and can take a long time.
-The upstream code documents legacy Python/PyTorch requirements; use its own
-compatible environment. See the [STGODE README](baselines/STGODE/STGODE/README.md).
+This baseline uses its own split and metrics, so record its results separately
+from the project STGCN protocol.
 
 ## 5. Reproducibility notes
 
