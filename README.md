@@ -1,231 +1,133 @@
 # PeMSD8 Traffic Forecasting
 
-This repository trains a project STGCN model and uses five reference models:
-AGCRN, Graph WaveNet, PDFormer, STAEformer, and STGODE. Four model checkouts
-are vendored under `baselines/`; PDFormer is documented as a pinned external
-checkout. Each reference has its own environment and data format.
+This project includes a Streamlit dashboard and a PyTorch implementation of
+STGCN. The dashboard ships with full-test metrics for five models and two
+simple baselines, plus a small forecast preview for each trained model.
 
-## Project layout
+## 1. Clone the project
 
-```text
-data/
-  raw/PEMS08/                 Original PeMSD8 tensor and road-distance edge list
-  processed/PEMS08/           Flow-only tensor and physical adjacency
-models/                       Project STGCN and its run guide
-scripts/                      Data preparation, diagnostics, and naive baselines
-baselines/                    Four checkouts, data exporter, and version record
-results/PEMS08/
-  checkpoints/                Local model weights (not committed)
-  metrics/                    JSON results
-train_stgcn.py                Main training entry point
+Install Git and Python 3.10. Open a terminal and run:
+
+```powershell
+git clone --branch dev https://github.com/tecnaaa/traffic-flow-prediction-52300008-52300033.git
+cd traffic-flow-prediction-52300008-52300033
 ```
 
-## 1. Environment
+The PeMSD8 dataset and the prepared flow tensor and adjacency matrix are
+included. PeMSD8 contains 17,856 five-minute observations across 170 sensors.
+The raw channels are flow, occupancy, and speed. The prediction target is flow.
 
-Use Python 3.10 for the project code. From the repository root:
+## 2. Install the dashboard dependencies
+
+On Windows (PowerShell):
+
+```powershell
+py -3.10 -m venv .venv-dashboard
+.\.venv-dashboard\Scripts\python.exe -m pip install -r dashboard\requirements.txt
+```
+
+On macOS or Linux:
+
+```bash
+python3.10 -m venv .venv-dashboard
+.venv-dashboard/bin/python -m pip install -r dashboard/requirements.txt
+```
+
+The dashboard needs no PyTorch, GPU, model checkpoint, or external baseline
+checkout.
+
+## 3. Run and use the dashboard
+
+```powershell
+.\.venv-dashboard\Scripts\python.exe -m streamlit run dashboard\dashboard\app.py
+```
+
+On macOS or Linux, run
+`.venv-dashboard/bin/python -m streamlit run dashboard/dashboard/app.py`.
+
+Open [localhost:8501](http://localhost:8501), or use the URL printed by
+Streamlit if that port is in use. Press `Ctrl+C` in the terminal to stop it.
+
+1. Open **Tổng quan**, **Mạng cảm biến**, **Phân tích dữ liệu**, or **Tương quan
+   cảm biến** to explore the dataset.
+2. Open **Đánh giá mô hình** to compare saved metrics across each model's full
+   test set. Switch between MAE, RMSE, MAPE, and MAE at 60 minutes.
+3. Open **Dự báo trên tập kiểm thử** to compare predictions with actual
+   measurements. Select a model, sensor, and horizon. The bundled preview
+   contains the first 288 test windows for every sensor and all 12 forecast
+   steps. Metrics on this page describe the selected sensor and horizon in
+   the loaded archive.
+
+The results below come from the saved runs used by the dashboard. The models
+use different test splits or masking conventions, so use the table as a
+reference comparison.
+
+| Model | MAE | RMSE | MAPE | MAE at 60 min |
+| --- | ---: | ---: | ---: | ---: |
+| STGCN (seed 42) | 18.67 | 29.15 | 11.99% | 23.69 |
+| Graph WaveNet | 14.82 | 23.68 | 10.46% | 16.39 |
+| AGCRN | 16.22 | 25.72 | 10.21% | 18.13 |
+| STGODE | 16.58 | 25.67 | 11.26% | 19.03 |
+| STAEformer | 13.48 | 23.25 | 8.84% | 14.84 |
+| Historical Average | 36.49 | 54.22 | 24.41% | 36.47 |
+| Persistence | 25.28 | 38.63 | 15.62% | 34.68 |
+
+## 4. Train STGCN or rerun the simple baselines (optional)
+
+In PowerShell, from the repository root:
 
 ```powershell
 py -3.10 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install numpy pandas
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\python.exe -m pip install numpy==2.2.6 pandas==2.3.3 torch
+.\.venv\Scripts\python.exe train_stgcn.py --seed 43 --save-predictions
 ```
 
-Install PyTorch for your CPU/CUDA setup using the current command from the
-[official PyTorch installation selector](https://pytorch.org/get-started/locally/).
-Record the environment for each experiment:
+On macOS or Linux, create the environment with `python3.10 -m venv .venv`
+and use `.venv/bin/python` for these commands. Training uses CUDA when available
+and otherwise runs on CPU. The example uses seed 43 to preserve the bundled
+seed-42 results. The dashboard uses the seed-42 archive by default.
+
+Training writes metrics to `results/PEMS08/metrics/`, weights to
+`results/PEMS08/checkpoints/`, and, with `--save-predictions`, full forecasts to
+`results/PEMS08/predictions/`. See the [STGCN guide](models/README.md) for
+training options. To rebuild the prepared inputs or rerun the simple baselines:
 
 ```powershell
-python --version
-python -m pip freeze > environment-lock.txt
+.\.venv\Scripts\python.exe scripts\prepare_pems08.py --channel 0
+.\.venv\Scripts\python.exe scripts\build_physical_graph_pems08.py
+.\.venv\Scripts\python.exe scripts\naive_baselines.py
 ```
 
-The third-party repositories have older, sometimes conflicting requirements.
-Install each model's requirements in a separate environment and retain its
-upstream commit and local changes in `baselines/BASELINE_VERSIONS.txt`.
+The last command rewrites the two simple-baseline metric files.
 
-## 2. Dataset and preprocessing
+## 5. Load full forecasts or refresh the bundled results (optional)
 
-The raw dataset is in `data/raw/PEMS08/`:
+External reference-model repositories and their checkpoints stay local. If you
+already have full forecasts, place them in `results/PEMS08/predictions/`:
 
-- `pems08.npz`: `data` array of shape `(17856, 170, 3)`, with flow,
-  occupancy, and speed channels.
-- `distance.csv`: sparse road-edge list for the 170 sensors.
+| Model | Archive filename |
+| --- | --- |
+| STGCN | `stgcn_pems08_seed42.npz` |
+| Graph WaveNet | `graph_wavenet.npz` |
+| AGCRN | `agcrn.npz` |
+| STGODE | `stgode.npz` |
+| STAEformer | `staeformer.npz` |
 
-Prepare flow-only input and the physical graph:
+Each standard archive contains `predictions` and `truths` arrays in vehicles
+per five minutes, shaped `(test windows, 170 sensors, 12 forecast steps)`.
+The dashboard prioritizes full archives. The loader also recognizes the local
+baseline layouts documented in
+[`model_results.py`](dashboard/dashboard/utils/model_results.py).
+
+Once all five full archives are available, refresh the previews and the
+reference-model metrics:
 
 ```powershell
-python scripts\prepare_pems08.py --channel 0
-python scripts\build_physical_graph_pems08.py
+.\.venv-dashboard\Scripts\python.exe scripts\export_dashboard_results.py
 ```
 
-This creates:
-
-- `data/processed/PEMS08/flow.npz` — shape `(T, 170, 1)`, flow in
-  vehicles per five-minute step.
-- `data/processed/PEMS08/adjacency.npy` — binary undirected road graph.
-
-The flow tensor and adjacency are derived data and can be rebuilt with the
-commands above. Keep the same channel, graph method, and source files when
-reproducing a result. Verify source hashes with:
-
-```powershell
-Get-FileHash data\raw\PEMS08\pems08.npz -Algorithm SHA256
-Get-FileHash data\raw\PEMS08\distance.csv -Algorithm SHA256
-```
-
-## 3. Train the project STGCN
-
-The default paths target the prepared PeMSD8 files:
-
-```powershell
-python train_stgcn.py --seed 42
-```
-
-For environment setup, preprocessing, outputs, and other options, see the
-[STGCN run guide](models/README.md).
-
-The default protocol uses 12 input steps and predicts the next 12 steps
-(one hour), chronological 60/20/20 window splits, and a scaler fitted on
-training data only. It selects the best checkpoint using validation MAE, then
-evaluates the test set. MAE/RMSE are in flow units; MAPE is a percentage.
-
-Results are saved to `results/PEMS08/metrics/` and checkpoints to
-`results/PEMS08/checkpoints/`. To run multiple seeds:
-
-```powershell
-foreach ($seed in 42, 43, 44) {
-  python train_stgcn.py --seed $seed
-}
-```
-
-Useful options:
-
-```powershell
-python train_stgcn.py --help
-python scripts\data_diagnostics.py
-python scripts\naive_baselines.py
-```
-
-The naive baseline metrics are also written under
-`results/PEMS08/metrics/`.
-
-## 4. Run the five reference models
-
-### Prepare AGCRN and Graph WaveNet inputs
-
-The exporter uses the PeMSD8 tensor and split index included with STAEformer,
-then writes each repository's expected data format and the shared physical
-adjacency:
-
-```powershell
-python baselines\prepare_baseline_data.py `
-  --adj data\processed\PEMS08\adjacency.npy
-```
-
-Existing exports are protected from accidental overwrite. Use `--force` to
-rebuild them. The generated manifest contains the source hash, shapes, and
-split sizes.
-
-### AGCRN
-
-See the [AGCRN PeMSD8 run guide](baselines/AGCRN/readme.md).
-
-After exporting the shared data, run from its `model` directory:
-
-```powershell
-Set-Location baselines\AGCRN\model
-python Run.py --dataset PEMSD8 --seed 42
-```
-
-The runner uses CUDA 0 when available and falls back to CPU otherwise. See
-[the AGCRN instructions](baselines/AGCRN/readme.md).
-
-### Graph WaveNet
-
-See the [Graph WaveNet PeMSD8 run guide](baselines/Graph-WaveNet/README.md).
-
-Install `baselines/Graph-WaveNet/requirements.txt` in a separate environment.
-Run from the Graph WaveNet folder:
-
-```powershell
-Set-Location baselines\Graph-WaveNet
-python train.py `
-  --device cpu `
-  --data data\PEMS08 `
-  --adjdata data\sensor_graph\adj_pems08.pkl `
-  --num_nodes 170 --in_dim 2 `
-  --gcn_bool --adjtype doubletransition --addaptadj
-```
-
-The exporter supplies flow and time of day as two input channels. If it is run
-with `--add-dow`, pass `--in_dim 3`. The vendored trainer does not expose an
-active seed argument. See its [README](baselines/Graph-WaveNet/README.md).
-
-### PDFormer
-
-PDFormer is documented as an external checkout; use the setup and run steps
-in this [PDFormer section](#pdformer).
-
-PDFormer is not vendored. From the repository root, clone the pinned upstream
-revision into `baselines\PDFormer`:
-
-```powershell
-git clone https://github.com/BUAABIGSCity/PDFormer.git baselines\PDFormer
-git -C baselines\PDFormer checkout f8c8f6ad007a04fad3baee958b89504711852ce9
-py -3.9 -m venv baselines\PDFormer\.venv
-baselines\PDFormer\.venv\Scripts\python.exe -m pip install -r baselines\PDFormer\requirements.txt
-```
-
-PDFormer expects PeMS08 in LibCity atomic-file format; the shared exporter
-above does not create it. Follow the upstream [data instructions](https://github.com/BUAABIGSCity/PDFormer/blob/f8c8f6ad007a04fad3baee958b89504711852ce9/readme.md)
-to obtain and place the dataset. Then run from its folder:
-
-```powershell
-Set-Location baselines\PDFormer
-.\.venv\Scripts\Activate.ps1
-python run_model.py --task traffic_state_pred --model PDFormer --dataset PeMS08 --config_file PeMS08
-```
-
-### STAEformer
-
-See the [STAEformer PeMSD8 run guide](baselines/STAEformer/README.md).
-
-Its included PeMSD8 dataset and index are under `baselines/STAEformer/data`.
-Install the requirements described in its README in a separate environment,
-then run from `baselines\STAEformer\model`:
-
-```powershell
-Set-Location baselines\STAEformer\model
-python train.py -d PEMS08 -g 0
-```
-
-The vendored script chooses a random seed internally. See the
-[STAEformer README](baselines/STAEformer/README.md).
-
-### STGODE
-
-See the [STGODE PeMSD8 run guide](baselines/STGODE/STGODE/README.md).
-
-STGODE expects the files under its own `data\PEMS08` folder. From the
-repository root:
-
-```powershell
-Set-Location baselines\STGODE\STGODE
-New-Item -ItemType Directory -Force data\PEMS08 | Out-Null
-Copy-Item ..\..\..\data\raw\PEMS08\pems08.npz data\PEMS08\pems08.npz
-Copy-Item ..\..\..\data\raw\PEMS08\distance.csv data\PEMS08\distance.csv
-python run_stode.py --filename pems08 --num-gpu 0
-```
-
-The first run computes a semantic distance matrix and can take a long time.
-The upstream code documents legacy Python/PyTorch requirements; use its own
-compatible environment. See the [STGODE README](baselines/STGODE/STGODE/README.md).
-
-## 5. Reproducibility notes
-
-For every run, record the exact command, dataset hashes, seed, Python and
-package versions, GPU/CUDA details, best validation epoch, and result JSON.
-The baseline implementations may differ in split boundaries, normalization,
-loss, metric masking, feature channels, or seed behavior. Check those details
-before comparing their scores directly with the project STGCN.
+The exporter writes the small forecast archives to
+`results/PEMS08/forecast_previews/` and the four reference-model JSON files to
+`results/PEMS08/metrics/`. Use the trainer's metrics JSON when replacing the
+STGCN seed-42 run. Commit the updated previews and metrics to publish new
+dashboard results.

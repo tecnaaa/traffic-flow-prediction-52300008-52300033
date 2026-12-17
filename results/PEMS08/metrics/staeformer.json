@@ -1,0 +1,35 @@
+{
+  "model": "STAEformer",
+  "dataset": "pems08",
+  "test_windows": 3566,
+  "source": "baselines/STAEformer copy/predictions/PEMS08_predictions.npz",
+  "mask_value": 0.0,
+  "mape_mask_value": null,
+  "overall": {
+    "MAE": 13.479755618696293,
+    "RMSE": 23.253853005444228,
+    "MAPE": 8.84373263834158
+  },
+  "horizon": {
+    "5min": {
+      "MAE": 11.774013541095337,
+      "RMSE": 19.561606055317043,
+      "MAPE": 7.754661328449922
+    },
+    "10min": {
+      "MAE": 12.233397029448664,
+      "RMSE": 20.651547333013042,
+      "MAPE": 8.014923164680479
+    },
+    "20min": {
+      "MAE": 12.939001576054348,
+      "RMSE": 22.218137988215684,
+      "MAPE": 8.449437835806297
+    },
+    "60min": {
+      "MAE": 14.837927866295624,
+      "RMSE": 25.651598951367433,
+      "MAPE": 9.845414699815626
+    }
+  }
+}

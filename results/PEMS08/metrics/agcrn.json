@@ -1,0 +1,35 @@
+{
+  "model": "AGCRN",
+  "dataset": "pems08",
+  "test_windows": 3548,
+  "source": "baselines/AGCRN/model/PEMSD8_pred.npy and baselines/AGCRN/model/PEMSD8_true.npy",
+  "mask_value": null,
+  "mape_mask_value": 0.0,
+  "overall": {
+    "MAE": 16.219041256178258,
+    "RMSE": 25.718377962813605,
+    "MAPE": 10.208942373333826
+  },
+  "horizon": {
+    "5min": {
+      "MAE": 14.54591835725607,
+      "RMSE": 22.578942578077154,
+      "MAPE": 9.2635372209316
+    },
+    "10min": {
+      "MAE": 14.812837132763125,
+      "RMSE": 23.182839500542688,
+      "MAPE": 9.38698102194819
+    },
+    "20min": {
+      "MAE": 15.425477267673,
+      "RMSE": 24.35692552247968,
+      "MAPE": 9.732826575426067
+    },
+    "60min": {
+      "MAE": 18.13141583649041,
+      "RMSE": 28.73979949352396,
+      "MAPE": 11.349923676432253
+    }
+  }
+}
