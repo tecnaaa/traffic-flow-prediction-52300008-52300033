@@ -1,126 +1,193 @@
-from __future__ import annotations
-
 from dataclasses import dataclass
-from pathlib import Path
+from zipfile import BadZipFile
 
 import numpy as np
 import streamlit as st
 
-from dashboard.config import MODEL_OPTIONS, REPO_ROOT
+from dashboard.config import EXPECTED_SENSOR_COUNT, MODEL_OPTIONS, REPO_ROOT
+
+AGCRN_MAPE_MASK_VALUE = 0.0
+RESULTS_DIR = REPO_ROOT / "results" / "PEMS08"
+MODEL_ARTIFACT_NAMES = {
+    MODEL_OPTIONS[0]: "stgcn_pems08_seed42",
+    "Graph WaveNet": "graph_wavenet",
+    "AGCRN": "agcrn",
+    "STGODE": "stgode",
+    "STAEformer": "staeformer",
+}
+METRIC_MASKS = {
+    MODEL_OPTIONS[0]: (0.0, None),
+    "Graph WaveNet": (0.0, None),
+    "AGCRN": (None, AGCRN_MAPE_MASK_VALUE),
+    "STGODE": (0.5, None),
+    "STAEformer": (0.0, None),
+}
 
 
 @dataclass(frozen=True)
-class ModelResults:
+class ModelResult:
     predictions: np.ndarray | None
     truths: np.ndarray | None
     source: str
-    error: str | None = None
+    error: str | None
+    preview: bool = False
 
 
-def _artifact_paths(model: str) -> tuple[Path, ...]:
-    if model == MODEL_OPTIONS[0]:
-        return (REPO_ROOT / "results" / "PEMS08" / "predictions" / "stgcn_pems08_seed42.npz",)
-    if model == MODEL_OPTIONS[1]:
-        return (REPO_ROOT / "baselines" / "Graph-WaveNet" / "garage" / "pems08_predictions.npz",)
-    if model == MODEL_OPTIONS[2]:
-        model_dir = REPO_ROOT / "baselines" / "AGCRN" / "model"
-        return (model_dir / "PEMSD8_pred.npy", model_dir / "PEMSD8_true.npy")
-    if model == MODEL_OPTIONS[3]:
-        return (REPO_ROOT / "baselines" / "STGODE" / "STGODE" / "stgode_pems08_test.npz",)
-    if model == MODEL_OPTIONS[4]:
-        return (REPO_ROOT / "baselines" / "STAEformer" / "predictions" / "PEMS08_predictions.npz",)
-    raise ValueError(f"Unknown model: {model}")
-
-
-def _artifact_stamp(paths: tuple[Path, ...]) -> tuple[tuple[str, int, int], ...]:
-    stamps = []
-    for path in paths:
-        try:
-            stat = path.stat()
-        except FileNotFoundError:
-            stamps.append((str(path), 0, 0))
-        else:
-            stamps.append((str(path), stat.st_mtime_ns, stat.st_size))
-    return tuple(stamps)
-
-
-def _display_path(path: Path) -> str:
-    return path.relative_to(REPO_ROOT).as_posix()
+_PREDICTION_ARCHIVES = {
+    "Graph WaveNet": (
+        REPO_ROOT / "baselines" / "Graph-WaveNet" / "garage" / "pems08_predictions.npz",
+        "predictions",
+        "truths",
+    ),
+    "STGODE": (
+        REPO_ROOT / "baselines" / "STGODE" / "STGODE" / "stgode_pems08_test.npz",
+        "preds",
+        "truths",
+    ),
+    "STAEformer": (
+        REPO_ROOT / "baselines" / "STAEformer copy" / "predictions" / "PEMS08_predictions.npz",
+        "predictions",
+        "truths",
+    ),
+}
+_AGCRN_PREDICTIONS = REPO_ROOT / "baselines" / "AGCRN" / "model" / "PEMSD8_pred.npy"
+_AGCRN_TRUTHS = _AGCRN_PREDICTIONS.with_name("PEMSD8_true.npy")
 
 
 @st.cache_data(show_spinner=False)
-def _load_model_results(
-    model: str, stamps: tuple[tuple[str, int, int], ...]
-) -> ModelResults:
-    del stamps
-    paths = _artifact_paths(model)
-    missing = [path for path in paths if not path.is_file()]
-    source = ", ".join(_display_path(path) for path in paths)
-    if missing:
-        missing_paths = ", ".join(_display_path(path) for path in missing)
-        return ModelResults(None, None, source, f"Missing artifact: {missing_paths}")
+def _read_npz_predictions(
+    path: str,
+    prediction_key: str,
+    truth_key: str,
+    modified_ns: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    del modified_ns
+    with np.load(path, allow_pickle=False) as archive:
+        predictions = np.asarray(archive[prediction_key], dtype=np.float32)
+        truths = np.asarray(archive[truth_key], dtype=np.float32)
+
+    return predictions, truths
+
+
+@st.cache_data(show_spinner=False)
+def _read_agcrn_predictions(
+    prediction_path: str,
+    truth_path: str,
+    prediction_mtime_ns: int,
+    truth_mtime_ns: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    del prediction_mtime_ns, truth_mtime_ns
+    predictions = np.load(prediction_path, allow_pickle=False)
+    truths = np.load(truth_path, allow_pickle=False)
+    if (
+        predictions.ndim != 4
+        or truths.ndim != 4
+        or predictions.shape[-1] != 1
+        or truths.shape[-1] != 1
+    ):
+        raise ValueError("Expected AGCRN predictions and truths shaped (windows, 12, sensors, 1).")
+    return predictions[..., 0].transpose(0, 2, 1), truths[..., 0].transpose(0, 2, 1)
+
+
+def _validate_predictions(
+    predictions: np.ndarray,
+    truths: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    if predictions.shape != truths.shape:
+        raise ValueError(
+            f"Prediction and truth shapes differ: {predictions.shape} != {truths.shape}."
+        )
+    if (
+        predictions.ndim != 3
+        or predictions.shape[0] == 0
+        or predictions.shape[1] != EXPECTED_SENSOR_COUNT
+        or predictions.shape[2] < 12
+    ):
+        raise ValueError(
+            "Expected predictions and truths shaped "
+            f"(windows, {EXPECTED_SENSOR_COUNT}, at least 12), got {predictions.shape}."
+        )
+    return predictions, truths
+
+
+def load_model_results(model: str, *, allow_preview: bool = True) -> ModelResult:
+    artifact_name = MODEL_ARTIFACT_NAMES.get(model)
+    if artifact_name is None:
+        message = f"No saved test-prediction file is configured for {model}."
+        return ModelResult(None, None, message, message)
+
+    full_path = RESULTS_DIR / "predictions" / f"{artifact_name}.npz"
+    preview_path = RESULTS_DIR / "forecast_previews" / f"{artifact_name}.npz"
+    if full_path.is_file():
+        path, prediction_key, truth_key = full_path, "predictions", "truths"
+    elif model in _PREDICTION_ARCHIVES and _PREDICTION_ARCHIVES[model][0].is_file():
+        path, prediction_key, truth_key = _PREDICTION_ARCHIVES[model]
+    elif model == "AGCRN" and _AGCRN_PREDICTIONS.is_file() and _AGCRN_TRUTHS.is_file():
+        source = f"{_AGCRN_PREDICTIONS} and {_AGCRN_TRUTHS}"
+        try:
+            predictions, truths = _read_agcrn_predictions(
+                str(_AGCRN_PREDICTIONS),
+                str(_AGCRN_TRUTHS),
+                _AGCRN_PREDICTIONS.stat().st_mtime_ns,
+                _AGCRN_TRUTHS.stat().st_mtime_ns,
+            )
+            predictions, truths = _validate_predictions(predictions, truths)
+        except (OSError, ValueError) as error:
+            return ModelResult(None, None, source, f"Could not read prediction artifact: {error}")
+        return ModelResult(predictions, truths, source, None)
+    elif allow_preview and preview_path.is_file():
+        path, prediction_key, truth_key = preview_path, "predictions", "truths"
+    else:
+        return ModelResult(None, None, str(full_path), f"Missing artifact: {full_path}")
 
     try:
-        if model == MODEL_OPTIONS[2]:
-            predictions = np.load(paths[0], allow_pickle=False)
-            truths = np.load(paths[1], allow_pickle=False)
-        else:
-            with np.load(paths[0], allow_pickle=False) as archive:
-                prediction_key = "preds" if model == MODEL_OPTIONS[3] else "predictions"
-                predictions = np.asarray(archive[prediction_key])
-                truths = np.asarray(archive["truths"])
-    except (OSError, ValueError, EOFError, KeyError) as exc:
-        return ModelResults(None, None, source, f"Could not read forecast artifact: {exc}")
-
-    if model == MODEL_OPTIONS[2]:
-        if (
-            predictions.ndim != 4
-            or truths.ndim != 4
-            or predictions.shape[-1] != 1
-            or truths.shape[-1] != 1
-        ):
-            return ModelResults(None, None, source, "AGCRN arrays must have shape (samples, horizon, sensors, 1).")
-        predictions = predictions[..., 0].transpose(0, 2, 1)
-        truths = truths[..., 0].transpose(0, 2, 1)
-
-    predictions = np.asarray(predictions, dtype=np.float32)
-    truths = np.asarray(truths, dtype=np.float32)
-    if predictions.ndim != 3 or truths.ndim != 3:
-        return ModelResults(None, None, source, "Forecast arrays must have shape (samples, sensors, horizon).")
-    if predictions.shape != truths.shape:
-        return ModelResults(
-            None,
-            None,
-            source,
-            f"Prediction shape {predictions.shape} does not match truth shape {truths.shape}.",
+        modified_ns = path.stat().st_mtime_ns
+        predictions, truths = _read_npz_predictions(
+            str(path),
+            prediction_key,
+            truth_key,
+            modified_ns,
         )
-    if predictions.shape[0] == 0 or predictions.shape[1] != 170 or predictions.shape[2] < 12:
-        return ModelResults(
-            None,
-            None,
-            source,
-            f"Forecast shape {predictions.shape} must contain test samples, 170 sensors, and 12 horizons.",
-        )
-    if not np.isfinite(predictions).all() or not np.isfinite(truths).all():
-        return ModelResults(None, None, source, "Forecast arrays contain non-finite values.")
+        predictions, truths = _validate_predictions(predictions, truths)
+    except (OSError, ValueError, KeyError, BadZipFile) as error:
+        return ModelResult(None, None, str(path), f"Could not read prediction artifact: {error}")
 
-    return ModelResults(predictions, truths, source)
+    return ModelResult(predictions, truths, str(path), None, preview=path == preview_path)
 
 
-def load_model_results(model: str) -> ModelResults:
-    paths = _artifact_paths(model)
-    return _load_model_results(model, _artifact_stamp(paths))
+def calculate_metrics(
+    predicted: np.ndarray,
+    actual: np.ndarray,
+    mask_value: float | None = None,
+    *,
+    mape_mask_value: float | None = None,
+) -> dict[str, float]:
+    predicted = np.asarray(predicted, dtype=np.float64)
+    actual = np.asarray(actual, dtype=np.float64)
+    if predicted.shape != actual.shape or predicted.ndim != 1:
+        raise ValueError("Predictions and actual values must be one-dimensional arrays of equal size.")
 
+    valid = np.isfinite(predicted) & np.isfinite(actual)
+    if mask_value is not None:
+        valid &= actual > mask_value
+    if not valid.any():
+        raise ValueError("No matching finite prediction and actual values are available.")
 
-def calculate_metrics(predictions: np.ndarray, truths: np.ndarray) -> dict[str, float]:
-    valid = np.isfinite(predictions) & np.isfinite(truths)
-    mae_mask = valid & (np.abs(truths) > 0.5)
-    mape_mask = valid & (truths > 0.5)
-    if not mae_mask.any() or not mape_mask.any():
-        raise ValueError("No valid non-zero truth values are available for evaluation.")
+    valid_actual = actual[valid]
+    errors = predicted[valid] - valid_actual
+    mape_valid = valid_actual != 0
+    if mape_mask_value is not None:
+        mape_valid &= valid_actual > mape_mask_value
+    if not mape_valid.any():
+        raise ValueError("No eligible actual values are available for MAPE.")
 
-    errors = predictions - truths
-    mae = float(np.abs(errors[mae_mask]).mean())
-    rmse = float(np.sqrt(np.square(errors[mae_mask]).mean()))
-    mape = float((np.abs(errors[mape_mask]) / truths[mape_mask]).mean() * 100)
-    return {"MAE": mae, "RMSE": rmse, "MAPE": mape}
+    return {
+        "MAE": float(np.mean(np.abs(errors))),
+        "RMSE": float(np.sqrt(np.mean(np.square(errors)))),
+        "MAPE": float(
+            np.mean(
+                np.abs(errors[mape_valid] / valid_actual[mape_valid])
+            )
+            * 100
+        ),
+    }

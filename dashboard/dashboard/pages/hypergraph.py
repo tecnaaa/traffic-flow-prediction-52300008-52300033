@@ -3,67 +3,51 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard.components.charts import show_correlation_heatmap
-from dashboard.components.layout import render_data_status
+from dashboard.components.charts import TEAL, display_chart, show_correlation_heatmap
+from dashboard.components.layout import page_heading, render_data_status
+from dashboard.config import SAMPLE_MINUTES
 from dashboard.utils.data import load_data
 
 
-st.title("PeMSD8 Spatiotemporal Analysis")
+page_heading(
+    "Tương quan cảm biến",
+    "Dùng hệ số Pearson để xem các cảm biến có lưu lượng biến động cùng nhau như thế nào.",
+)
 bundle = load_data()
 render_data_status(bundle)
-
 if bundle.tensor is None:
     st.stop()
 
 tensor = bundle.tensor
-tabs = st.tabs(["Flow correlation", "Physical links", "Daily flow profile"])
-
+tabs = st.tabs(["Ma trận tương quan", "Hồ sơ lưu lượng trong ngày"])
 with tabs[0]:
-    selected_sensors = st.multiselect(
-        "Sensors included in Pearson correlation",
-        options=list(range(tensor.shape[1])),
-        default=list(range(min(20, tensor.shape[1]))),
-    )
-    if len(selected_sensors) < 2:
-        st.info("Select at least two sensors to calculate correlation.")
+    sensor_options = list(range(tensor.shape[1]))
+    group = st.radio("Phạm vi", ["Nhóm tự chọn", "Toàn mạng"], horizontal=True)
+    selected = sensor_options
+    if group == "Nhóm tự chọn":
+        selected = st.multiselect("Cảm biến", sensor_options, default=sensor_options[:12])
+    if len(selected) < 2:
+        st.info("Chọn ít nhất hai cảm biến để tính tương quan.")
     else:
-        flow = pd.DataFrame(
-            tensor[:, selected_sensors, 0],
-            columns=[f"Sensor {sensor}" for sensor in selected_sensors],
-        )
-        show_correlation_heatmap(
-            flow.corr(min_periods=2),
-            "pems08_flow_correlation",
-        )
+        flow = pd.DataFrame(tensor[:, selected, 0], columns=[f"Cảm biến {i}" for i in selected])
+        show_correlation_heatmap(flow.corr(min_periods=2), "flow_correlation")
 
 with tabs[1]:
-    if bundle.adjacency is None:
-        st.info("The physical adjacency matrix is unavailable.")
+    steps_per_day = 24 * 60 // SAMPLE_MINUTES
+    days = len(tensor) // steps_per_day
+    if days == 0:
+        st.info("Cần ít nhất một ngày dữ liệu đầy đủ để tính hồ sơ lưu lượng.")
     else:
-        edge_count = int(np.count_nonzero(np.triu(bundle.adjacency, k=1)))
-        st.metric("Undirected physical edges", f"{edge_count:,}")
-        if bundle.edges.empty:
-            st.info("The road-distance edge list is unavailable.")
-        else:
-            st.dataframe(bundle.edges, width="stretch", hide_index=True)
-
-with tabs[2]:
-    steps_per_day = 24 * 60 // 5
-    complete_days = tensor.shape[0] // steps_per_day
-    if complete_days == 0:
-        st.info("Not enough samples to form a complete daily profile.")
-    else:
-        sensor_id = st.selectbox("Sensor", range(tensor.shape[1]), key="daily_profile_sensor")
-        daily = tensor[: complete_days * steps_per_day, sensor_id, 0].reshape(
-            complete_days,
-            steps_per_day,
-        )
-        profile = np.nanmean(daily, axis=0)
+        sensor = st.selectbox("Cảm biến", range(tensor.shape[1]))
+        daily = tensor[: days * steps_per_day, sensor, 0].reshape(days, steps_per_day)
+        profile = pd.DataFrame(np.where(np.isfinite(daily), daily, np.nan)).mean(axis=0)
+        minutes = np.arange(steps_per_day) * SAMPLE_MINUTES
         fig = px.line(
-            x=np.arange(steps_per_day) * 5,
-            y=profile,
-            labels={"x": "Minutes from day start", "y": "Mean flow"},
-            title=f"Average daily flow profile · Sensor {sensor_id}",
+            x=minutes, y=profile,
+            labels={"x": "Giờ tính từ đầu ngày dữ liệu", "y": "Lưu lượng TB (xe/5 phút)"},
+            color_discrete_sequence=[TEAL],
         )
-        fig.update_layout(template="plotly_white", height=420)
-        st.plotly_chart(fig, width="stretch", key="pems08_daily_profile")
+        fig.update_xaxes(tickvals=list(range(0, 1440, 180)), ticktext=[f"{hour:02}:00" for hour in range(0, 24, 3)])
+        times = [f"{minute // 60:02}:{minute % 60:02}" for minute in minutes]
+        fig.update_traces(customdata=times, hovertemplate="%{customdata}<br>%{y:.2f} xe/5 phút<extra></extra>")
+        display_chart(fig, "daily_profile")

@@ -54,5 +54,5 @@ foreach ($seed in 42, 43, 44) {
 
 Check available options with `python train_stgcn.py --help`. Test metrics are
 written to `results/PEMS08/metrics/`; the best validation checkpoint is saved
-to `results/PEMS08/checkpoints/`; and the held-out predictions are saved to
-`results/PEMS08/predictions/` for the dashboard.
+to `results/PEMS08/checkpoints/`. Pass `--save-predictions` to export the
+held-out forecasts to `results/PEMS08/predictions/` for the dashboard.

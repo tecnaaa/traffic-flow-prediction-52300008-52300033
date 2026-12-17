@@ -6,29 +6,39 @@ import plotly.express as px
 import streamlit as st
 
 
+TEAL = "#087f77"
+BLUE = "#3559ae"
+PALETTE = [TEAL, BLUE, "#ac5535", "#754a9e", "#567086"]
+
+
+def display_chart(fig, key: str, height: int = 420) -> None:
+    fig.update_layout(
+        template="plotly_white",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        font=dict(family="Arial, sans-serif", color="#283954", size=13),
+        height=height,
+        margin=dict(l=25, r=25, t=52 if fig.layout.title.text else 22, b=26),
+        legend=dict(title_text="", orientation="h", yanchor="bottom", y=1.02),
+    )
+    fig.update_xaxes(gridcolor="#edf1f7", zerolinecolor="#dfe7f1")
+    fig.update_yaxes(gridcolor="#edf1f7", zerolinecolor="#dfe7f1", automargin=True)
+    st.plotly_chart(fig, theme=None, width="stretch", key=key, config={"displaylogo": False})
+
+
 def show_correlation_heatmap(correlation: pd.DataFrame, key: str) -> None:
-    if correlation.empty:
-        st.info("Not enough data to calculate sensor correlations.")
-        return
-    values = correlation.apply(pd.to_numeric, errors="coerce")
-    if len(values) > 40:
-        sensors = values.var(axis=1).nlargest(40).index
-        values = values.loc[sensors, sensors]
-        st.caption("Showing up to 40 sensors with the greatest correlation variance.")
     fig = px.imshow(
-        values,
+        correlation,
         color_continuous_scale="RdBu",
         zmin=-1,
         zmax=1,
-        origin="lower",
         aspect="auto",
-        labels={"x": "Sensor", "y": "Sensor", "color": "Pearson r"},
+        labels={"x": "Cảm biến", "y": "Cảm biến", "color": "Pearson r"},
     )
-    fig.update_layout(
-        height=max(480, min(850, 24 * len(values))),
-        margin=dict(l=20, r=20, t=30, b=20),
-    )
-    st.plotly_chart(fig, width="stretch", key=key)
+    if len(correlation) > 30:
+        fig.update_xaxes(showticklabels=False)
+        fig.update_yaxes(showticklabels=False)
+    display_chart(fig, key, height=min(720, max(400, 25 * len(correlation))))
 
 
 def show_sensor_timeseries(
@@ -41,15 +51,15 @@ def show_sensor_timeseries(
     key: str,
 ) -> None:
     values = tensor[start_step : end_step + 1, sensor_id, channel]
-    steps = np.arange(start_step, start_step + len(values))
     fig = px.line(
-        x=steps,
+        x=np.arange(start_step, start_step + len(values)),
         y=values,
-        labels={"x": "Time step (5 minutes)", "y": channel_name},
-        title=f"{channel_name} · Sensor {sensor_id}",
+        labels={"x": "Bước đo (5 phút/bước)", "y": channel_name},
+        title=f"{channel_name} · Cảm biến {sensor_id}",
+        color_discrete_sequence=[TEAL],
     )
-    fig.update_layout(template="plotly_white", height=420, margin=dict(l=20, r=20, t=55, b=20))
-    st.plotly_chart(fig, width="stretch", key=key)
+    fig.update_traces(line_width=2)
+    display_chart(fig, key)
 
 
 def show_forecast_comparison(
@@ -58,26 +68,24 @@ def show_forecast_comparison(
     sensor_id: int,
     horizon_minutes: int,
     key: str,
+    start_sample: int = 0,
 ) -> None:
-    samples = np.arange(len(actual))
-    frame = pd.DataFrame(
-        {
-            "Test sample": samples,
-            "Actual": actual,
-            "Model forecast": predicted,
-        }
-    )
+    sample = "Cửa sổ kiểm thử"
+    frame = pd.DataFrame({
+        sample: np.arange(start_sample, start_sample + len(actual)),
+        "Thực tế": actual,
+        "Dự báo": predicted,
+    })
     fig = px.line(
         frame,
-        x="Test sample",
-        y=["Actual", "Model forecast"],
-        labels={"value": "Flow", "variable": "Series"},
-        title=f"Test forecasts · Sensor {sensor_id} · {horizon_minutes}-minute lead",
+        x=sample,
+        y=["Thực tế", "Dự báo"],
+        labels={"value": "Lưu lượng (xe/5 phút)"},
+        color_discrete_sequence=[TEAL, BLUE],
     )
-    fig.update_layout(
-        template="plotly_white",
-        height=420,
-        margin=dict(l=20, r=20, t=55, b=20),
-        legend_title_text="",
+    fig.update_traces(line_dash="dash", selector={"name": "Dự báo"})
+    fig.add_annotation(
+        xref="paper", yref="paper", x=1, y=1.02, xanchor="right", yanchor="bottom",
+        showarrow=False, text=f"Cảm biến {sensor_id} · {horizon_minutes} phút",
     )
-    st.plotly_chart(fig, width="stretch", key=key)
+    display_chart(fig, key, height=450)

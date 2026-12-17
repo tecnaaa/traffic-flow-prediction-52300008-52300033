@@ -10,9 +10,6 @@ from dashboard.utils import model_results
 
 
 class ModelResultsTests(unittest.TestCase):
-    def tearDown(self):
-        model_results._load_model_results.clear()
-
     def test_agcrn_output_is_normalized_to_sample_sensor_horizon(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -23,7 +20,11 @@ class ModelResultsTests(unittest.TestCase):
             np.save(model_dir / "PEMSD8_pred.npy", predictions)
             np.save(model_dir / "PEMSD8_true.npy", truths)
 
-            with mock.patch.object(model_results, "REPO_ROOT", root):
+            with (
+                mock.patch.object(model_results, "RESULTS_DIR", root),
+                mock.patch.object(model_results, "_AGCRN_PREDICTIONS", model_dir / "PEMSD8_pred.npy"),
+                mock.patch.object(model_results, "_AGCRN_TRUTHS", model_dir / "PEMSD8_true.npy"),
+            ):
                 result = model_results.load_model_results(MODEL_OPTIONS[2])
 
             self.assertIsNone(result.error)
@@ -33,7 +34,7 @@ class ModelResultsTests(unittest.TestCase):
 
     def test_missing_artifact_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
-            with mock.patch.object(model_results, "REPO_ROOT", Path(directory)):
+            with mock.patch.object(model_results, "RESULTS_DIR", Path(directory)):
                 result = model_results.load_model_results(MODEL_OPTIONS[0])
 
         self.assertIsNone(result.predictions)
@@ -43,7 +44,7 @@ class ModelResultsTests(unittest.TestCase):
         predictions = np.array([[[1.0, 102.0], [3.0, 4.0]]])
         truths = np.array([[[0.0, 0.1], [2.0, 4.0]]])
 
-        metrics = model_results.calculate_metrics(predictions, truths)
+        metrics = model_results.calculate_metrics(predictions.ravel(), truths.ravel(), mask_value=0.5)
 
         self.assertAlmostEqual(metrics["MAE"], 0.5)
         self.assertAlmostEqual(metrics["RMSE"], np.sqrt(0.5))

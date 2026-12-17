@@ -1,53 +1,113 @@
 import numpy as np
-import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.components.layout import render_data_status
+from dashboard.components.charts import TEAL, display_chart, show_sensor_timeseries
+from dashboard.components.layout import page_heading, render_data_status
+from dashboard.config import CHANNEL_NAMES, SAMPLE_MINUTES
 from dashboard.utils.data import load_data
 
 
-st.title("PeMSD8 Sensor Network")
-st.caption(
-    "The dataset provides road-distance edges but no GPS coordinates, "
-    "so this page shows the physical sensor graph rather than a geographic map."
+@st.cache_data(show_spinner=False)
+def network_positions(connected: np.ndarray) -> np.ndarray:
+    """Compute a deterministic force layout for the sensor graph."""
+    count = len(connected)
+    positions = np.random.default_rng(8).uniform(-1, 1, (count, 2))
+    ideal_distance = 2 / np.sqrt(count)
+    for temperature in np.linspace(0.09, 0.002, 90):
+        offsets = positions[:, None, :] - positions[None, :, :]
+        distances = np.maximum(np.linalg.norm(offsets, axis=2), 0.001)
+        forces = ideal_distance ** 2 / distances ** 2 - connected * distances / ideal_distance
+        movement = np.sum(offsets * forces[:, :, None], axis=1) - 0.4 * positions
+        lengths = np.maximum(np.linalg.norm(movement, axis=1), temperature)
+        positions += movement * (temperature / lengths[:, None])
+    return positions
+
+
+page_heading(
+    "Mạng cảm biến",
+    "Xem các liên kết đường bộ và lưu lượng tại từng nút. Vị trí nút trên sơ đồ được tính từ cấu trúc đồ thị.",
 )
 bundle = load_data()
 render_data_status(bundle)
-
 if bundle.adjacency is None:
     st.stop()
 
 adjacency = bundle.adjacency
-degrees = np.count_nonzero(adjacency, axis=1)
-undirected_edges = int(np.count_nonzero(np.triu(adjacency, k=1)))
-
+connected = adjacency > 0
+np.fill_diagonal(connected, False)
+degrees = connected.sum(axis=1)
+edge_starts, edge_ends = np.where(np.triu(connected, k=1))
 cards = st.columns(3)
-cards[0].metric("Sensors", f"{adjacency.shape[0]:,}")
-cards[1].metric("Physical edges", f"{undirected_edges:,}")
-cards[2].metric("Mean degree", f"{degrees.mean():.2f}")
+cards[0].metric("Cảm biến", len(degrees))
+cards[1].metric("Liên kết vô hướng", len(edge_starts))
+cards[2].metric("Bậc trung bình", f"{degrees.mean():.2f}")
 
-sensor_id = st.selectbox("Inspect sensor", range(adjacency.shape[0]))
-neighbors = np.flatnonzero(adjacency[sensor_id]).tolist()
-st.write(f"Sensor {sensor_id} connects to {len(neighbors)} neighbors.")
-st.write(", ".join(str(sensor) for sensor in neighbors) if neighbors else "No neighbors.")
-
-fig = px.imshow(
-    adjacency,
-    color_continuous_scale=["#f8fafc", "#2563eb"],
-    zmin=0,
-    zmax=1,
-    labels={"x": "Sensor ID", "y": "Sensor ID", "color": "Connected"},
-    title="Physical adjacency matrix",
-    aspect="auto",
-)
-fig.update_layout(height=650, template="plotly_white")
-st.plotly_chart(fig, width="stretch", key="pems08_adjacency")
-
-if not bundle.edges.empty:
-    st.subheader("Road-distance edge records")
-    st.dataframe(
-        bundle.edges.loc[bundle.edges["from"].eq(sensor_id) | bundle.edges["to"].eq(sensor_id)],
-        width="stretch",
-        hide_index=True,
+controls = st.columns(2)
+sensor = controls[0].selectbox("Cảm biến cần xem", range(len(degrees)))
+tensor = bundle.tensor
+step = 0
+if tensor is not None and len(tensor) > 1:
+    step = controls[1].number_input(
+        "Bước đo để tô màu theo lưu lượng", min_value=0, max_value=len(tensor) - 1,
+        value=min(96, len(tensor) - 1),
     )
+
+neighbors = np.flatnonzero(connected[sensor])
+st.caption(
+    f"Cảm biến {sensor} · {len(neighbors)} nút lân cận"
+    + (f" · ID {', '.join(map(str, neighbors))}" if neighbors.size else "")
+)
+
+network_tab, matrix_tab, records_tab = st.tabs(["Sơ đồ mạng", "Ma trận kề", "Chi tiết cảm biến"])
+with network_tab:
+    positions = network_positions(connected)
+    branches = [[], []]
+    for left, right in zip(edge_starts, edge_ends):
+        for axis in range(2):
+            branches[axis].extend([positions[left, axis], positions[right, axis], None])
+    fig = go.Figure(go.Scatter(
+        x=branches[0], y=branches[1], mode="lines",
+        line={"width": 1, "color": "#c8d3e3"}, hoverinfo="skip", showlegend=False,
+    ))
+    marker = {"size": 9, "color": TEAL, "line": {"width": 0.6, "color": "#ffffff"}}
+    hover = "Cảm biến %{customdata[0]}<br>Bậc %{customdata[1]}"
+    details = np.column_stack((np.arange(len(degrees)), degrees))
+    if tensor is not None:
+        values = tensor[step, :, 0]
+        marker.update(color=values, colorscale="Viridis", showscale=True, colorbar={"title": "Xe/5 phút"})
+        details = np.column_stack((details, values))
+        hover += "<br>Lưu lượng %{customdata[2]:.1f} xe/5 phút"
+    fig.add_scatter(
+        x=positions[:, 0], y=positions[:, 1], mode="markers", marker=marker,
+        customdata=details, hovertemplate=hover + "<extra></extra>", showlegend=False,
+    )
+    fig.add_scatter(
+        x=[positions[sensor, 0]], y=[positions[sensor, 1]], mode="markers",
+        marker={"size": 18, "symbol": "circle-open", "color": "#b6532c", "line": {"width": 3}},
+        hoverinfo="skip", showlegend=False,
+    )
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False, scaleanchor="x", scaleratio=1)
+    display_chart(fig, "physical_network", height=570)
+
+with matrix_tab:
+    fig = px.imshow(
+        adjacency, color_continuous_scale=["#f0f5fa", TEAL],
+        labels={"x": "Cảm biến", "y": "Cảm biến", "color": "Trọng số"}, aspect="auto",
+    )
+    display_chart(fig, "adjacency_matrix", height=540)
+
+with records_tab:
+    if tensor is not None:
+        day_start = step - step % (24 * 60 // SAMPLE_MINUTES)
+        day_end = min(day_start + (24 * 60 // SAMPLE_MINUTES) - 1, len(tensor) - 1)
+        show_sensor_timeseries(tensor, sensor, 0, CHANNEL_NAMES[0], day_start, day_end, "network_sensor_day")
+    st.subheader("Bản ghi khoảng cách")
+    edges = bundle.edges.loc[bundle.edges["from"].eq(sensor) | bundle.edges["to"].eq(sensor)]
+    if edges.empty:
+        st.info("Cảm biến này chưa có bản ghi khoảng cách.")
+    else:
+        st.dataframe(edges.rename(columns={"from": "Từ", "to": "Đến", "cost": "Chi phí khoảng cách"}),
+                     hide_index=True, width="stretch")

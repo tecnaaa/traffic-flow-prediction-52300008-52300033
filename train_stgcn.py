@@ -86,6 +86,8 @@ def parse_args():
                    help='minutes per time step of the dataset (for horizon labels)')
     p.add_argument('--patience', type=int, default=10)
     p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--save-predictions', action='store_true',
+                   help='export test forecasts in the dashboard NPZ format')
     return p.parse_args()
 
 
@@ -175,15 +177,6 @@ def main():
             horizon[f'{h * args.step_minutes}min'] = compute_metrics(
                 preds[..., h - 1], truths[..., h - 1])
 
-    predictions_dir = results_dir / 'predictions'
-    predictions_dir.mkdir(parents=True, exist_ok=True)
-    predictions_path = predictions_dir / f'stgcn_{tag}_seed{args.seed}.npz'
-    np.savez_compressed(
-        predictions_path,
-        predictions=preds.numpy(),
-        truths=truths.numpy(),
-    )
-
     print(f"\n=== TEST RESULTS (STGCN, dataset={tag}) ===")
     print(f"Overall | MAE {overall['MAE']:.4f} | RMSE {overall['RMSE']:.4f} | MAPE {overall['MAPE']:.2f}%")
     for name, m in horizon.items():
@@ -195,8 +188,13 @@ def main():
         'seed': args.seed,
         'best_epoch': best_epoch, 'best_val_mae': best_val, 'n_params': n_params,
         'overall': overall, 'horizon': horizon,
-        'predictions': str(predictions_path),
     }
+    if args.save_predictions:
+        forecast_path = results_dir / 'predictions' / f'stgcn_{tag}_seed{args.seed}.npz'
+        forecast_path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(forecast_path, predictions=preds.numpy(), truths=truths.numpy())
+        result['predictions'] = forecast_path.relative_to(ROOT_DIR).as_posix()
+        print(f"Saved test forecasts to {forecast_path}")
     result_path = results_dir / 'metrics' / f'stgcn_{tag}_seed{args.seed}.json'
     result_path.parent.mkdir(parents=True, exist_ok=True)
     with open(result_path, 'w', encoding='utf-8') as f:
