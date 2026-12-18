@@ -1,0 +1,11 @@
+[theme.light]
+backgroundColor = "#f3f6fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#14243a"
+borderColor = "#8092ab"
+
+[theme.sidebar]
+backgroundColor = "#14243a"
+secondaryBackgroundColor = "#2c4360"
+textColor = "#e5eefb"
+borderColor = "#637e9f"

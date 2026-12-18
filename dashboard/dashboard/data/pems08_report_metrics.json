@@ -1,0 +1,65 @@
+{
+  "source": "Bảng 4.2. Kết quả trung bình 12 bước trên PeMSD8.",
+  "notes": [
+    "(*) AGCRN: MAE và RMSE tính trên mọi điểm. MAPE chỉ tính với lưu lượng thực tế lớn hơn 0.",
+    "(*) STGODE: chuẩn hóa dữ liệu và dựng đồ thị DTW bằng thống kê toàn chuỗi, gồm cả tập kiểm thử (mục 4.5)."
+  ],
+  "metrics": [
+    {
+      "Model": "Historical Average",
+      "MAE": 36.49,
+      "RMSE": 54.22,
+      "MAPE (%)": 24.41,
+      "MAE (60 min)": 36.48,
+      "Parameters": null
+    },
+    {
+      "Model": "Persistence",
+      "MAE": 25.28,
+      "RMSE": 38.64,
+      "MAPE (%)": 15.62,
+      "MAE (60 min)": 34.68,
+      "Parameters": null
+    },
+    {
+      "Model": "STGCN (nhóm cài đặt, seed 42)",
+      "MAE": 18.29,
+      "RMSE": 28.65,
+      "MAPE (%)": 11.50,
+      "MAE (60 min)": 22.96,
+      "Parameters": 77868
+    },
+    {
+      "Model": "STGODE (*)",
+      "MAE": 16.58,
+      "RMSE": 25.67,
+      "MAPE (%)": 11.26,
+      "MAE (60 min)": 19.03,
+      "Parameters": 709572
+    },
+    {
+      "Model": "AGCRN (*)",
+      "MAE": 16.22,
+      "RMSE": 25.72,
+      "MAPE (%)": 10.21,
+      "MAE (60 min)": 18.13,
+      "Parameters": 150112
+    },
+    {
+      "Model": "Graph WaveNet",
+      "MAE": 14.82,
+      "RMSE": 23.60,
+      "MAPE (%)": 10.46,
+      "MAE (60 min)": 16.39,
+      "Parameters": 308660
+    },
+    {
+      "Model": "STAEformer",
+      "MAE": 13.51,
+      "RMSE": 23.43,
+      "MAPE (%)": 8.84,
+      "MAE (60 min)": 14.83,
+      "Parameters": 1223460
+    }
+  ]
+}

@@ -44,15 +44,23 @@ cards[0].metric("Cảm biến", len(degrees))
 cards[1].metric("Liên kết vô hướng", len(edge_starts))
 cards[2].metric("Bậc trung bình", f"{degrees.mean():.2f}")
 
-controls = st.columns(2)
-sensor = controls[0].selectbox("Cảm biến cần xem", range(len(degrees)))
 tensor = bundle.tensor
-step = 0
-if tensor is not None and len(tensor) > 1:
-    step = controls[1].number_input(
-        "Bước đo để tô màu theo lưu lượng", min_value=0, max_value=len(tensor) - 1,
-        value=min(96, len(tensor) - 1),
+has_flow = tensor is not None and len(tensor) > 0
+steps_per_day = 24 * 60 // SAMPLE_MINUTES
+controls = st.columns(3 if has_flow else 1)
+sensor = controls[0].selectbox("Cảm biến cần xem", range(len(degrees)))
+if has_flow:
+    day_count = (len(tensor) + steps_per_day - 1) // steps_per_day
+    day = controls[1].selectbox("Ngày trong tập dữ liệu", range(1, day_count + 1))
+    day_start = (day - 1) * steps_per_day
+    day_end = min(day_start + steps_per_day, len(tensor))
+    minutes = controls[2].selectbox(
+        "Giờ đo trên sơ đồ",
+        range(0, (day_end - day_start) * SAMPLE_MINUTES, SAMPLE_MINUTES),
+        index=min(8 * 60 // SAMPLE_MINUTES, day_end - day_start - 1),
+        format_func=lambda minute: f"{minute // 60:02d}:{minute % 60:02d}",
     )
+    step = day_start + minutes // SAMPLE_MINUTES
 
 neighbors = np.flatnonzero(connected[sensor])
 st.caption(
@@ -74,7 +82,7 @@ with network_tab:
     marker = {"size": 9, "color": TEAL, "line": {"width": 0.6, "color": "#ffffff"}}
     hover = "Cảm biến %{customdata[0]}<br>Bậc %{customdata[1]}"
     details = np.column_stack((np.arange(len(degrees)), degrees))
-    if tensor is not None:
+    if has_flow:
         values = tensor[step, :, 0]
         marker.update(color=values, colorscale="Viridis", showscale=True, colorbar={"title": "Xe/5 phút"})
         details = np.column_stack((details, values))
@@ -100,10 +108,8 @@ with matrix_tab:
     display_chart(fig, "adjacency_matrix", height=540)
 
 with records_tab:
-    if tensor is not None:
-        day_start = step - step % (24 * 60 // SAMPLE_MINUTES)
-        day_end = min(day_start + (24 * 60 // SAMPLE_MINUTES) - 1, len(tensor) - 1)
-        show_sensor_timeseries(tensor, sensor, 0, CHANNEL_NAMES[0], day_start, day_end, "network_sensor_day")
+    if has_flow:
+        show_sensor_timeseries(tensor, sensor, 0, CHANNEL_NAMES[0], day_start, day_end - 1, "network_sensor_day")
     st.subheader("Bản ghi khoảng cách")
     edges = bundle.edges.loc[bundle.edges["from"].eq(sensor) | bundle.edges["to"].eq(sensor)]
     if edges.empty:
